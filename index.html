@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sổ Bán Hàng</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sổ Bán Hàng">
+<meta name="theme-color" content="#F3F5F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1513" media="(prefers-color-scheme: dark)">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Layout: one phone column, sticky header, fixed bottom tab bar; screens swap by hash. */
+:root{
+  --bg:#F3F5F4; --surface:#FFFFFF; --surface-2:#E8EDEB; --line:#D5DDDA;
+  --ink:#14231F; --muted:#5B6B66; --accent:#1E6B5C; --accent-ink:#FFFFFF; --accent-soft:#DCEDE8;
+  --brass:#B7861B; --brass-soft:#F6ECD3; --good:#2E7D4F; --bad:#C2412D; --bad-soft:#FBE3DE; --ghost:#C9D3D0;
+  --press:rgba(20,35,31,.06);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:14px; color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0E1513; --surface:#17211E; --surface-2:#1F2B27; --line:#2C3A36;
+  --ink:#E6EEEB; --muted:#9AABA5; --accent:#4FB39B; --accent-ink:#0B1A16; --accent-soft:#1D3A33;
+  --brass:#E8B84A; --brass-soft:#3A3018; --good:#5CC48A; --bad:#F07A63; --bad-soft:#3C201B; --ghost:#3A4A45;
+  --press:rgba(230,238,235,.08); color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);height:100%}
+body{font-family:var(--font);font-size:16px;line-height:1.4;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
+button,a,label.d,.spec,.sale,.prod>button,nav.tabs a{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.num{font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-bottom:.5px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:8px}
+.brand{font-weight:700;font-size:20px;letter-spacing:-.01em}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--muted);white-space:nowrap;border:0}
+.chip.ok{background:var(--accent-soft);color:var(--accent)}
+.chip.warn{background:var(--brass-soft);color:var(--brass)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+main{padding-block:14px calc(96px + env(safe-area-inset-bottom,0px))}
+section.view{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border-radius:var(--r);padding:14px}
+.row{display:flex;align-items:center;gap:8px}
+.between{justify-content:space-between}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.btn{border:0;background:var(--surface-2);border-radius:12px;padding:12px 16px;font-weight:600;min-height:48px;transition:transform .08s,opacity .08s}
+.btn:active,.icon-btn:active,.chips button:active{transform:scale(.97);opacity:.85}
+.btn.primary{background:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad);background:var(--bad-soft)}
+.btn.danger.armed{background:var(--bad);color:#fff}
+.btn.block{width:100%}
+.btn:disabled{opacity:.5}
+label.btn{display:flex;align-items:center;justify-content:center;text-align:center}
+.icon-btn{border:0;background:var(--surface);border-radius:12px;width:48px;height:48px;font-size:22px;font-weight:600;display:inline-grid;place-items:center;flex:none;transition:transform .08s}
+.datebar{display:flex;align-items:center;gap:8px}
+.datebar .d{flex:1;min-width:0;text-align:center;font-weight:700;background:var(--surface);border-radius:12px;min-height:48px;display:grid;place-items:center;position:relative;padding:4px}
+.datebar .d input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.datebar .d span.sub{font-size:12px;font-weight:500;color:var(--muted)}
+input.field,select.field,textarea.field{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 12px;min-height:48px;font-size:16px}
+textarea.field{min-height:84px;resize:vertical}
+label.lab{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.search{position:relative}
+.search input{padding-left:40px;background:var(--surface-2);border-color:transparent}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;stroke:var(--muted)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+.chips::-webkit-scrollbar{display:none}
+.chips.wrapc{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+.card .chips button{background:var(--surface-2)}
+.chips button{border:0;background:var(--surface);border-radius:999px;padding:10px 14px;font-size:14px;font-weight:600;white-space:nowrap;flex:none}
+.daysum{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--accent);color:var(--accent-ink);border-radius:var(--r);padding:12px 16px;border:0;width:100%;text-align:left;transition:transform .08s}
+.daysum:active{transform:scale(.99)}
+.daysum b{font-size:20px}
+.plist{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r);overflow:hidden}
+.prod{border-top:.5px solid var(--line)}
+.prod:first-child{border-top:0}
+.prod>button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;background:none;border:0;padding:13px 16px;text-align:left;min-height:52px}
+.prod>button:active,.spec:active,.sale:active{background:var(--press)}
+.prod>button .n{font-weight:600}
+.prod>button .c{font-size:13px;color:var(--muted);white-space:nowrap}
+.prod.open>button{background:var(--surface-2)}
+.spec{display:flex;align-items:center;gap:10px;padding:10px 16px 10px 26px;border:0;border-top:.5px solid var(--line);background:none;width:100%;text-align:left;min-height:56px}
+.spec .q{flex:1;min-width:0}
+.spec .p{font-size:12px;color:var(--muted);white-space:nowrap;text-align:right}
+.spec .p b{color:var(--ink);font-size:15px}
+.spec .plus{width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:20px;flex:none}
+.tag{font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--brass-soft);color:var(--brass);margin-left:6px;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--surface);border-radius:var(--r);padding:12px 14px}
+.kpi .l{font-size:12px;font-weight:600;color:var(--muted)}
+.kpi .v{font-size:21px;font-weight:700;margin-top:2px}
+.kpi.hero{grid-column:1/-1;background:var(--accent);color:var(--accent-ink)}
+.kpi.hero .l{color:inherit;opacity:.85}
+.kpi.hero .v{font-size:30px}
+.kpi.gain .v{color:var(--good)}
+.kpi.loss .v{color:var(--bad)}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--brass-soft);border-radius:var(--r);padding:10px 14px}
+.strip .l{font-size:11px;font-weight:600;color:var(--brass);text-transform:uppercase;letter-spacing:.03em}
+.strip .v{font-weight:700}
+.sales{display:flex;flex-direction:column;background:var(--surface);border-radius:var(--r);overflow:hidden}
+.sale{display:flex;gap:10px;align-items:flex-start;background:none;border:0;border-top:.5px solid var(--line);padding:12px 16px;width:100%;text-align:left}
+.sale:first-child{border-top:0}
+.sale .main{flex:1;min-width:0}
+.sale .t{font-weight:600;display:block}
+.sale .s{font-size:13px;color:var(--muted);display:block}
+.sale .amt{text-align:right;white-space:nowrap}
+.sale .amt b{display:block}
+.empty{border:1px dashed var(--line);border-radius:var(--r);padding:22px;text-align:center;color:var(--muted)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--surface-2);border-radius:10px;padding:3px;gap:3px}
+.seg button{border:0;background:none;border-radius:8px;padding:8px 6px;font-size:14px;font-weight:600;color:var(--muted);min-height:38px}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chart svg{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:10px;font-family:var(--font)}
+.chart .val{fill:var(--ink);font-size:9px;font-weight:600}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .bar{fill:var(--accent)}
+.chart .bar.sel{fill:var(--brass)}
+.chart .ghost{fill:var(--ghost)}
+.chart .hit{fill:transparent;cursor:pointer}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tbl-wrap{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:right;font-weight:700;padding:6px;border-bottom:1px solid var(--line)}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td{text-align:right;padding:8px 6px;border-bottom:.5px solid var(--line);white-space:nowrap}
+table.t tr.sel td{background:var(--brass-soft)}
+table.t tr.tot td{font-weight:700;border-bottom:0}
+.up{color:var(--good);font-weight:600}.down{color:var(--bad);font-weight:600}
+.rank{display:flex;flex-direction:column;gap:10px}
+.rank .it{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center}
+.rank .i{font-weight:700;color:var(--muted);text-align:center}
+.rank .nm{min-width:0}
+.rank .nm div{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .bar{height:6px;border-radius:3px;background:var(--accent-soft);margin-top:4px;overflow:hidden}
+.rank .bar span{display:block;height:100%;background:var(--accent)}
+.rank .q{font-weight:700}
+.list-plain{display:flex;flex-direction:column}
+.list-plain .li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:.5px solid var(--line)}
+.list-plain .li:last-child{border-bottom:0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.grid2>*{min-width:0}
+input[type=date].field{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none;display:block}
+.stack{display:flex;flex-direction:column;gap:10px}
+.page{font-size:30px;font-weight:700;letter-spacing:-.02em;margin:4px 4px 0;line-height:1.15}
+.page-sub{color:var(--muted);font-size:14px;margin:-8px 4px 0}
+.sec{display:flex;align-items:center;gap:12px;margin:12px 2px 0}
+.sec .ico{width:34px;height:34px;border-radius:10px;background:var(--accent-soft);display:grid;place-items:center;flex:none}
+.sec .ico svg{width:20px;height:20px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sec.warn .ico{background:var(--brass-soft)}.sec.warn .ico svg{stroke:var(--brass)}
+.sec .sx{min-width:0}
+.sec .st{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:0;color:var(--ink);text-transform:none}
+.sec .sd{font-size:13px;color:var(--muted);margin-top:1px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.card-h b{font-size:15px}
+.note-status{font-size:12px;color:var(--muted)}
+.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.onboard{background:var(--surface);border-radius:var(--r);padding:20px 16px;display:flex;flex-direction:column;gap:12px}
+.onboard h3{margin:0;font-size:20px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-top:.5px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-block:6px 4px}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;text-decoration:none;color:var(--muted);font-size:11px;font-weight:600;min-height:50px}
+nav.tabs a svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.8}
+nav.tabs a[aria-current="page"]{color:var(--accent)}
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(10,20,18,.4);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:560px;border-radius:20px 20px 0 0;max-height:92vh;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px}
+.grabber{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 4px}
+.sheet .hd{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.sheet .hd .t{font-weight:700;font-size:19px}
+.stepper{display:grid;grid-template-columns:56px 1fr 56px;gap:8px}
+.stepper .icon-btn{width:auto;background:var(--surface-2)}
+.stepper input{text-align:center;font-size:22px;font-weight:700}
+.preview{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--surface);border-radius:var(--r);padding:10px 12px}
+.preview .l{font-size:11px;color:var(--muted);font-weight:600}
+.preview .v{font-weight:700}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;max-width:calc(100% - 32px);box-shadow:0 6px 18px rgba(0,0,0,.2);text-align:center}
+.copybox{width:100%;min-height:120px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.hidden-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+  .sheet{animation:up .22s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(40px)}to{transform:none}}
+  .overlay{animation:fade .18s ease-out}@keyframes fade{from{background:rgba(10,20,18,0)}to{background:rgba(10,20,18,.4)}}
+  section.view{animation:vin .16s ease-out}@keyframes vin{from{opacity:.4}to{opacity:1}}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">Sổ Bán Hàng</div>
+  <button id="status" class="chip" data-act="go" data-to="them">Đang mở…</button>
+</div></header>
+
+<main class="wrap">
+  <!-- BÁN HÀNG -->
+  <section class="view" id="v-ban">
+    <h1 class="page">Bán hàng</h1>
+    <div class="onboard" id="onboard" hidden>
+      <h3>Bắt đầu</h3>
+      <div class="muted">Chọn file <b>Quan_Ly_Ban_Hang_v5.xlsx</b> (trong Google Drive hoặc Tệp) để lấy danh mục sản phẩm và giá. Danh mục chỉ lưu trong máy này.</div>
+      <label class="btn primary block" for="file-catalog">Nhập danh mục từ file Excel</label>
+      <div class="small muted">Đang dùng app Sổ Bán Hàng trong Claude? Sau khi nhập danh mục, vào tab <b>Xuất &amp; giá</b> → <b>Chuyển dữ liệu từ app cũ</b>.</div>
+    </div>
+    <div id="ban-main">
+      <div class="stack">
+        <div class="datebar">
+          <button class="icon-btn" data-act="day-prev" aria-label="Ngày trước">‹</button>
+          <label class="d"><span id="ban-date">—</span><span class="sub" id="ban-date-sub">ngày bán</span><input type="date" id="ban-date-in" aria-label="Chọn ngày bán"></label>
+          <button class="icon-btn" data-act="day-next" aria-label="Ngày sau">›</button>
+        </div>
+        <button class="daysum" data-act="go" data-to="ngay" id="ban-sum"></button>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input class="field" id="q" type="search" placeholder="Tìm sản phẩm hoặc quy cách" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Tìm sản phẩm">
+        </div>
+        <div id="fav-wrap" class="stack"><div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.4l-5.1 2.9L8 13.5l-4.3-4 5.8-.7z"/></svg></span><div class="sx"><h2 class="st">Hay bán</h2><div class="sd">Bán nhiều nhất 90 ngày qua</div></div></div><div class="chips" id="fav"></div></div>
+        <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3l8.5 4.5L12 12z"/><path d="M3.5 7.5v9L12 21l8.5-4.5v-9M12 12v9"/></svg></span><div class="sx"><h2 class="st">Tất cả sản phẩm</h2><div class="sd">Chạm sản phẩm để chọn quy cách</div></div></div>
+        <div class="plist" id="plist"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TỔNG KẾT NGÀY -->
+  <section class="view" id="v-ngay" hidden>
+    <h1 class="page">Tổng kết ngày</h1>
+    <div class="datebar">
+      <button class="icon-btn" data-act="day-prev" aria-label="Ngày trước">‹</button>
+      <label class="d"><span id="ngay-date">—</span><span class="sub">tổng kết ngày</span><input type="date" id="ngay-date-in" aria-label="Chọn ngày"></label>
+      <button class="icon-btn" data-act="day-next" aria-label="Ngày sau">›</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="strip" id="mtd"></div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/></svg></span><div class="sx"><h2 class="st">Ghi chú ngày</h2><div class="sd">Tự lưu khi bạn gõ</div></div></div>
+    <div class="card">
+      <div class="row between" style="margin-bottom:6px"><label class="lab" for="day-note" style="margin:0">Nội dung</label><span class="note-status" id="note-st"></span></div>
+      <textarea class="field" id="day-note" placeholder="Khách hàng, hàng thiếu, việc cần làm…"></textarea>
+    </div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></span><div class="sx"><h2 class="st" id="sales-h">Đã bán</h2><div class="sd">Chạm một món để sửa hoặc xóa</div></div></div>
+    <div id="sales"></div>
+  </section>
+
+  <!-- THỐNG KÊ -->
+  <section class="view" id="v-thong-ke" hidden>
+    <h1 class="page">Thống kê</h1>
+    <div class="datebar">
+      <button class="icon-btn" data-act="yr-prev" aria-label="Năm trước">‹</button>
+      <div class="d"><span id="yr">—</span><span class="sub">năm thống kê</span></div>
+      <button class="icon-btn" data-act="yr-next" aria-label="Năm sau">›</button>
+    </div>
+    <div class="seg" role="group" aria-label="Chỉ số" id="metric">
+      <button data-m="sl" aria-pressed="true">Số lượng</button><button data-m="dt" aria-pressed="false">Doanh thu</button><button data-m="lai" aria-pressed="false">Lãi gộp</button>
+    </div>
+    <div class="kpis" id="yr-kpis"></div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg></span><div class="sx"><h2 class="st">Theo tháng</h2><div class="sd">So với cùng tháng năm trước</div></div></div>
+    <div class="card chart">
+      <div class="row between small"><b id="chart-t">Theo tháng</b><span class="legend"><span><i style="background:var(--accent)"></i><span id="lg-y">2026</span></span><span><i style="background:var(--ghost)"></i><span id="lg-p">2025</span></span></span></div>
+      <div id="chart"></div>
+      <div class="small muted">Chạm vào một tháng để xem Top 10 của tháng đó.</div>
+    </div>
+    <div class="card tbl-wrap"><table class="t num" id="mtable"></table></div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></span><div class="sx"><h2 class="st" id="top-h">Top 10 bán chạy</h2><div class="sd">Chạm cột tháng ở trên để lọc</div></div></div>
+    <div class="card"><div class="rank" id="top"></div></div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7.5L12 3l8.5 4.5L12 12z"/><path d="M3.5 7.5v9L12 21l8.5-4.5v-9M12 12v9"/></svg></span><div class="sx"><h2 class="st">Theo sản phẩm</h2><div class="sd">Từng sản phẩm qua 12 tháng</div></div></div>
+    <div class="card chart stack">
+      <select class="field" id="ps-sp" aria-label="Chọn sản phẩm"></select>
+      <select class="field" id="ps-qc" aria-label="Chọn quy cách"></select>
+      <div id="ps-chart"></div>
+      <div class="small muted" id="ps-sum"></div>
+    </div>
+    <div class="sec warn"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></span><div class="sx"><h2 class="st">Cần chú ý</h2><div class="sd">Sản phẩm lâu chưa bán lại</div></div></div>
+    <div class="card"><div class="small muted" style="margin-bottom:6px">Đã từng bán nhưng hơn 60 ngày chưa bán lại (tính đến hôm nay).</div><div class="list-plain" id="slow"></div></div>
+  </section>
+
+  <!-- XUẤT & GIÁ -->
+  <section class="view" id="v-them" hidden>
+    <h1 class="page">Xuất &amp; giá</h1>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.5A3.8 3.8 0 0 1 17.5 18z"/><path d="M12 11v5M9.8 13.2L12 11l2.2 2.2"/></svg></span><div class="sx"><h2 class="st">Sao lưu & gửi về máy tính</h2><div class="sd">Toàn bộ số liệu vào một file Excel</div></div></div>
+    <div class="card stack">
+      <div class="small" id="backup-info"></div>
+      <button class="btn primary block" data-act="full-export">Xuất Excel đầy đủ</button>
+      <div class="small muted">File luôn tên <b>SoBanHang_DuLieu.xlsx</b>. Trong bảng Chia sẻ chọn <b>Lưu vào Tệp → Google Drive → Ban Hang</b>; trùng tên thì chọn <b>Thay thế</b>.</div>
+    </div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><div class="sx"><h2 class="st">Xuất theo khoảng ngày</h2><div class="sd">Chọn ngày rồi xuất hoặc sao chép</div></div></div>
+    <div class="card stack">
+      <div class="grid2">
+        <div><label class="lab" for="ex-from">Từ ngày</label><input class="field" type="date" id="ex-from"></div>
+        <div><label class="lab" for="ex-to">Đến ngày</label><input class="field" type="date" id="ex-to"></div>
+      </div>
+      <div class="chips wrapc">
+        <button data-act="ex-range" data-r="today">Hôm nay</button><button data-act="ex-range" data-r="week">7 ngày</button>
+        <button data-act="ex-range" data-r="month">Tháng này</button><button data-act="ex-range" data-r="prev">Tháng trước</button><button data-act="ex-range" data-r="all">Tất cả</button>
+      </div>
+      <div class="small muted" id="ex-count"></div>
+      <button class="btn block" data-act="ex-xlsx">Xuất file Excel khoảng này</button>
+      <button class="btn block" data-act="ex-copy">Sao chép bảng để dán</button>
+      <textarea class="field copybox" id="ex-box" hidden readonly aria-label="Bảng để sao chép"></textarea>
+      <details class="small"><summary><b>Cách dán vào file Quan_Ly_Ban_Hang_v5 trên máy tính</b></summary>
+        <ol class="steps" style="margin-top:8px">
+          <li>Mở file vừa xuất (từ Google Drive trên máy tính), sheet <b>Dán vào v5</b>, chọn từ <b>A2</b> tới cột <b>G</b> của dòng cuối, Ctrl + C.</li>
+          <li>Mở file v5 → sheet <b>Nhập Bán Hàng</b> → bấm ô cột A của dòng trống đầu tiên.</li>
+          <li>Chuột phải → <b>Dán đặc biệt → Giá trị</b> (hoặc Ctrl + Alt + V → V → Enter) để không mất ô vàng và khóa.</li>
+          <li>Có giá đã đổi trong app: sheet <b>Đổi giá</b> của file xuất, dán giá trị vào sheet <b>Đổi Giá</b> của v5.</li>
+        </ol>
+      </details>
+    </div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 12.5V4h8.5l8.5 8.5-8 8z"/><circle cx="8" cy="8.5" r="1.3"/></svg></span><div class="sx"><h2 class="st">Danh mục & giá</h2><div class="sd">Xem giá, đổi giá theo ngày</div></div></div>
+    <div class="card stack">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input class="field" id="cq" type="search" placeholder="Tìm để xem hoặc đổi giá" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Tìm trong danh mục">
+      </div>
+      <div class="list-plain" id="clist"></div>
+    </div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg></span><div class="sx"><h2 class="st">Thêm sản phẩm / quy cách</h2></div></div>
+    <div class="card stack">
+      <div><label class="lab" for="np-sp">Tên sản phẩm (gõ tên có sẵn để thêm quy cách)</label><input class="field" id="np-sp" list="sp-list" autocomplete="off"><datalist id="sp-list"></datalist></div>
+      <div><label class="lab" for="np-qc">Quy cách</label><input class="field" id="np-qc" autocomplete="off"></div>
+      <div class="grid2">
+        <div><label class="lab" for="np-gn">Giá nhập (nghìn đ)</label><input class="field num" id="np-gn" type="number" inputmode="decimal" min="0" step="any"></div>
+        <div><label class="lab" for="np-gb">Giá bán (nghìn đ)</label><input class="field num" id="np-gb" type="number" inputmode="decimal" min="0" step="any"></div>
+      </div>
+      <div class="small" id="np-msg" role="status"></div>
+      <button class="btn primary block" data-act="np-add">Thêm vào danh mục</button>
+    </div>
+    <div class="sec"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg></span><div class="sx"><h2 class="st">Dữ liệu</h2><div class="sd">Nhập danh mục, chuyển dữ liệu, sao lưu</div></div></div>
+    <div class="card stack">
+      <label class="btn block" for="file-catalog">Nhập lại danh mục từ file v5</label>
+      <label class="btn block" for="file-old">Chuyển dữ liệu từ app cũ (SoBanHang_DuLieu.xlsx)</label>
+      <button class="btn block" data-act="backup">Xuất bản sao lưu (.json)</button>
+      <label class="btn block" for="file-restore">Khôi phục từ bản sao lưu</label>
+      <div class="small" id="data-msg" role="status"></div>
+      <div class="row" id="restore-confirm" hidden><button class="btn" data-act="restore-cancel">Hủy</button><button class="btn danger armed block" data-act="restore-ok">Thay toàn bộ dữ liệu</button></div>
+      <div class="small muted" id="store-info"></div>
+    </div>
+  </section>
+</main>
+
+<input type="file" id="file-catalog" class="hidden-file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+<input type="file" id="file-old" class="hidden-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+<input type="file" id="file-restore" class="hidden-file" accept=".json,application/json">
+
+<nav class="tabs" aria-label="Chuyển màn hình"><div class="wrap">
+  <a href="#ban" data-v="ban"><svg viewBox="0 0 24 24"><path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7z"/><path d="M9 7a3 3 0 0 1 6 0"/><path d="M12 11v5M9.5 13.5h5"/></svg>Bán hàng</a>
+  <a href="#ngay" data-v="ngay"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h4"/></svg>Tổng kết</a>
+  <a href="#thong-ke" data-v="thong-ke"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></svg>Thống kê</a>
+  <a href="#them" data-v="them"><svg viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4"/><path d="M5 19h14"/></svg>Xuất & giá</a>
+</div></nav>
+
+<div class="overlay" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-title">
+    <div class="grabber" aria-hidden="true"></div>
+    <div class="hd"><div><div class="t" id="sh-title">—</div><div class="small muted" id="sh-sub"></div></div><button class="icon-btn" style="background:var(--surface-2)" data-act="sh-close" aria-label="Đóng">×</button></div>
+    <div><label class="lab" for="f-qc">Quy cách</label><select class="field" id="f-qc"></select></div>
+    <div><label class="lab" for="f-sl">Số lượng (cái)</label>
+      <div class="stepper"><button class="icon-btn" data-act="sl-dec" aria-label="Bớt 1">−</button><input class="field num" id="f-sl" type="number" inputmode="numeric" min="1" step="1" value="1"><button class="icon-btn" data-act="sl-inc" aria-label="Thêm 1">+</button></div>
+    </div>
+    <div class="grid2">
+      <div><label class="lab" for="f-gb">Giá bán/cái (nghìn đ)</label><input class="field num" id="f-gb" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div><label class="lab" for="f-gt">Giảm trừ (nghìn đ)</label><input class="field num" id="f-gt" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+    </div>
+    <div class="small muted" id="f-gb-hint"></div>
+    <div><label class="lab" for="f-note">Ghi chú / khách hàng</label><input class="field" id="f-note" autocomplete="off" placeholder="Ví dụ: chị Lan – Hòa Xuân"></div>
+    <div><label class="lab" for="f-date">Ngày bán</label><input class="field" id="f-date" type="date"></div>
+    <div class="preview num" id="f-prev"></div>
+    <div class="small" id="f-err" role="alert" style="color:var(--bad)"></div>
+    <div class="row"><button class="btn danger" data-act="sh-del" id="f-del" hidden>Xóa</button><button class="btn primary block" data-act="sh-save" id="f-save">Thêm vào ngày</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
