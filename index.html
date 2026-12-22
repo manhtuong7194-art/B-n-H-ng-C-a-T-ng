@@ -32,7 +32,7 @@ label.btn{display:grid;place-items:center;text-align:center;cursor:pointer}
 .ph .vb.no{background:none;color:var(--muted);opacity:.6}.vb svg{width:20px;height:20px}
 .vrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.vrow:first-child{border-top:0}
 .vrow a{flex:1;min-width:0;color:inherit;text-decoration:none}.vrow b{display:block}.vrow span{display:block;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vrow .btn{flex:none;padding:0 14px;min-height:44px}
-.vrow textarea{width:100%}
+.vrow em{display:block;font-style:normal;font-size:12.5px;color:var(--brass);margin-top:2px}#vid.top{align-items:flex-start}#vid.top .sheet{border-radius:0 0 18px 18px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:16px}#vid-msg:empty{display:none}
 .spec .spi{width:56px;height:56px;object-fit:cover}
 .shimg{cursor:zoom-in}.hd:has(.shimg.big){flex-wrap:wrap}.shimg.big{width:100%;height:auto;max-height:60vh;order:3;cursor:zoom-out}
 .grid2>*{min-width:0}input[type=date]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
@@ -504,7 +504,14 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
 <div class="overlay" id="vid" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vid-title">
     <div class="hd"><div style="flex:1;min-width:0"><div class="t" id="vid-title"></div><div class="small muted">Video thực tế gửi khách</div></div><button class="icon-btn" data-act="vid-close" aria-label="Đóng">×</button></div>
+    <form id="vid-form" hidden style="display:flex;flex-direction:column;gap:8px">
+      <div><label class="lab" for="vid-u">Link video</label><input class="field" id="vid-u" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Dán link https://…"></div>
+      <div><label class="lab" for="vid-t">Tên video (không bắt buộc)</label><input class="field" id="vid-t" autocomplete="off" maxlength="80" placeholder="Ví dụ: Màu trắng lõi xanh"></div>
+      <button class="btn primary block" type="submit">Thêm</button>
+    </form>
+    <div class="small" id="vid-msg" role="status"></div>
     <div id="vid-list"></div>
+    <button class="btn block" id="vid-add" data-act="vid-edit" type="button">+ Thêm link</button>
   </div>
 </div>
 <div class="overlay" id="pin" hidden>
