@@ -257,6 +257,24 @@ function renderFav(){
 function specRow(it){
   return `<button class="spec" data-act="pick" data-sp="${esc(it.sp)}" data-qc="${esc(it.qc)}">${pimg(it.sp,it.qc)?`<img class="spi" src="${esc(pimg(it.sp,it.qc))}" alt="" loading="lazy">`:""}<span class="q">${esc(it.qc)}${it.changed?'<span class="tag">giá mới</span>':""}</span><span class="p num">nhập ${fmtK(it.gn)}<br><b>${fmtK(it.gb)}</b></span><span class="plus" aria-hidden="true">+</span></button>`;
 }
+/* ---------- video thực tế: tên sản phẩm -> [{u:link, t:tên}] ---------- */
+const VLINK={};
+const vids=sp=>(Object.prototype.hasOwnProperty.call(VLINK,sp)?VLINK[sp]:[]).filter(v=>/^https:\/\//.test(v.u));
+const VSITE=[[/tiktok\.com$/,"TikTok"],[/(youtube\.com|youtu\.be)$/,"YouTube"],[/(facebook\.com|fb\.watch)$/,"Facebook"],[/(drive|photos|docs)\.google\.com$|photos\.app\.goo\.gl$/,"Google"],[/zalo\.me$/,"Zalo"]];
+const vsite=u=>{try{const h=new URL(u).hostname;return (VSITE.find(x=>x[0].test(h))||[0,h.replace(/^www\./,"")])[1]}catch(e){return "Link"}};
+function vidBtn(sp){const n=vids(sp).length;return `<button class="vb${n?"":" no"}" data-act="vid" data-sp="${esc(sp)}" aria-label="Video thực tế ${esc(sp)}${n?", "+n+" link":", chưa có link"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>${n||""}</button>`}
+function openVid(sp){
+  const l=vids(sp);$("#vid-title").textContent=sp;
+  $("#vid-list").innerHTML=l.length?l.map((v,i)=>`<div class="vrow"><a href="${esc(v.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(v.t||"Video "+(i+1))}</b><span>${esc(vsite(v.u))} · ${esc(v.u.replace(/^https:\/\/(www\.)?/,""))}</span></a><button class="btn primary" data-act="vid-copy" data-u="${esc(v.u)}">Sao chép</button></div>`).join(""):`<div class="empty">Chưa có link video cho sản phẩm này.</div>`;
+  $("#vid").hidden=false;
+}
+function closeVid(){$("#vid").hidden=true}
+async function copyVid(b){
+  const u=b.dataset.u;let ok=false;
+  try{await navigator.clipboard.writeText(u);ok=true}catch(e){const t=document.createElement("textarea");t.value=u;t.readOnly=true;t.style.cssText="position:fixed;opacity:0";$("#vid").append(t);t.select();try{ok=document.execCommand("copy")}catch(x){}t.remove()}
+  b.textContent=ok?"✓ Đã chép":"Chưa chép được";clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent="Sao chép"},2000);
+}
+$("#vid").addEventListener("click",e=>{if(e.target.id==="vid")closeVid()});
 function renderPlist(){
   const q=norm($("#q").value.trim());
   const build=cat=>{
@@ -266,7 +284,7 @@ function renderPlist(){
       let specs=list,open=openSp===sp||one;
       if(q){const spHit=norm(sp).includes(q);specs=spHit?list:list.filter(it=>norm(it.qc).includes(q)||norm(sp+" "+it.qc).includes(q));if(!specs.length)continue;open=open||!spHit||specs.length<=4}
       n++;
-      html+=`<div class="prod${open?" open":""}"><button data-act="toggle-sp" data-sp="${esc(sp)}" aria-expanded="${open}"><span class="n"><span class="pi">${ico(catOf(sp))}</span><span>${esc(sp)}</span></span><span class="c">${list.length} quy cách ${open?"▴":"▾"}</span></button>${open?`<div class="specs">${specs.map(specRow).join("")}</div>`:""}</div>`;
+      html+=`<div class="prod${open?" open":""}"><div class="ph"><button class="pt" data-act="toggle-sp" data-sp="${esc(sp)}" aria-expanded="${open}"><span class="n"><span class="pi">${ico(catOf(sp))}</span><span>${esc(sp)}</span></span></button>${vidBtn(sp)}<button class="pc" data-act="toggle-sp" data-sp="${esc(sp)}" tabindex="-1" aria-hidden="true">${list.length} quy cách ${open?"▴":"▾"}</button></div>${open?`<div class="specs">${specs.map(specRow).join("")}</div>`:""}</div>`;
     }
     return {html,n};
   };
@@ -932,6 +950,9 @@ document.addEventListener("click",e=>{
   else if(a==="day-prev"){saveNote();curDate=addDays(curDate,-1);renderAll()}
   else if(a==="day-next"){saveNote();curDate=addDays(curDate,1);renderAll()}
   else if(a==="cat"){const c=el.dataset.c;setCat(curCat===c?null:c);openSp=null;renderBan()}
+  else if(a==="vid"){openVid(el.dataset.sp)}
+  else if(a==="vid-close"){closeVid()}
+  else if(a==="vid-copy"){copyVid(el)}
   else if(a==="toggle-sp"||a==="open-sp"){const sp=el.dataset.sp;openSp=(a==="toggle-sp"&&openSp===sp)?null:sp;if(a==="open-sp"){$("#q").value="";setCat(catOf(sp))}renderBan();if(a==="open-sp"){const t=[...document.querySelectorAll(".prod.open")][0];t&&t.scrollIntoView({block:"start",behavior:"smooth"})}}
   else if(a==="pick"){openSheet({mode:"add",sp:el.dataset.sp,qc:el.dataset.qc,date:curDate})}
   else if(a==="edit-sale"){const s=(days[curDate].sales||[]).find(x=>x.id===el.dataset.id);if(s)openSheet({mode:"edit",sp:s.sp,qc:s.qc,date:curDate,id:s.id})}
@@ -979,7 +1000,7 @@ $("#von-prev").addEventListener("input",()=>renderVon((days[curDate]||{}).sales|
 $("#pin").addEventListener("click",e=>{if(e.target.id==="pin")closePin()});
 $("#pin-in").addEventListener("keydown",e=>{if(e.key==="Enter")confirmPin()});
 $("#pin-in").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"");$("#pin-err").textContent="";if(v.length>=6)confirmPin()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#pin").hidden)closePin();else if(!$("#sheet").hidden)closeSheet()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#vid").hidden)return closeVid();if(!$("#pin").hidden)closePin();else if(!$("#sheet").hidden)closeSheet()}});
 $("#day-note").addEventListener("input",()=>{noteDirty=true;noteDate=noteDate||curDate;$("#note-st").textContent="Đang gõ…";clearTimeout(noteTimer);noteTimer=setTimeout(saveNote,900)});
 $("#day-note").addEventListener("blur",saveNote);
 for(const id of ["ex-from","ex-to"])$("#"+id).addEventListener("change",()=>{$("#ex-box").hidden=true;renderExport()});
