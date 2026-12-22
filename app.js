@@ -82,9 +82,34 @@ khac:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width=
 const ico=c=>`<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${CATICON[c]||CATICON.khac}</svg>`;
 /* ảnh minh họa theo "sản phẩm|quy cách" → file ảnh của trang */
 const PIMG={"Ghế Xoay Văn Phòng|Có tựa đầu":"ghe-xoay-co-tua-dau.jpg",
-"Ghế Xoay Văn Phòng|Không Tựa đầu L1":"ghe-xoay-khong-tua-dau-l1.jpg"};
+"Ghế Xoay Văn Phòng|Không Tựa đầu L1":"ghe-xoay-khong-tua-dau-l1.jpg",
+"Bàn U-Gấp Gọn|100x50":"anh-001.jpg",
+"Bàn U-Gấp Gọn|120x60":"anh-002.jpg",
+"Bàn U-Gấp Gọn|140x60":"anh-003.jpg",
+"Bàn U-Gấp Gọn|150x60/150x40 cm":"anh-004.jpg",
+"Bàn U,K,Z|Lẻ Chân sắt 40x20mm, hàng cứng":"anh-005.jpg",
+"Bàn U,K,Z|Chân 50x25,120x60":"anh-006.jpg",
+"Bàn U,K,Z|Chân 50x25,120x60- Lõi Xanh":"anh-007.jpg",
+"Bàn U,K,Z|Chân 50x25,120x70- Lõi Xanh":"anh-008.jpg",
+"Bàn U,K,Z|Chân 50x25,100x50":"anh-009.jpg",
+"Bàn U,K,Z|Chân 40x20,120x60":"anh-010.jpg",
+"Bàn U,K,Z|Chân 40x20,120x60- Lõi Xanh":"anh-011.jpg",
+"Bàn U,K,Z|Chân 40x20,100x50":"anh-012.jpg",
+"Bàn U,K,Z|Chân 40x20,140x60":"anh-013.jpg",
+"Bàn U,K Bệt|100x50x35":"anh-026.jpg",
+"Bàn U,K Bệt|120x60x35":"anh-027.jpg",
+"Bàn LV để PC|120x60":"anh-041.jpg",
+"Bàn LV IKEA|120x60":"anh-042.jpg",
+"Bàn LV IKEA|120x60: Lõi Xanh":"anh-043.jpg",
+"Bàn LV IKEA|140x60":"anh-044.jpg",
+"Bàn LV IKEA|140x60: Lõi Xanh":"anh-045.jpg",
+"Bàn LV IKEA|160x60":"anh-046.jpg",
+"Bàn LV IKEA|160x60: Lõi Xanh":"anh-047.jpg",
+"Bàn LV IKEA|180x60":"anh-048.jpg",
+"Bàn LV IKEA|180x60: Lõi Xanh":"anh-049.jpg"};
 const pimg=(sp,qc)=>PIMG[sp+"|"+qc]||"";
-function setShImg(){const el=$("#sh-img");if(!el||!edit)return;const u=pimg(edit.sp,$("#f-qc").value);el.hidden=!u;if(u){el.src=u;el.alt=edit.sp+" – "+$("#f-qc").value}else el.removeAttribute("src")}
+$("#sh-img").addEventListener("click",e=>e.currentTarget.classList.toggle("big"));   // chạm để phóng to
+function setShImg(){$("#sh-img").classList.remove("big");const el=$("#sh-img");if(!el||!edit)return;const u=pimg(edit.sp,$("#f-qc").value);el.hidden=!u;if(u){el.src=u;el.alt=edit.sp+" – "+$("#f-qc").value}else el.removeAttribute("src")}
 function catCounts(){const m=new Map();for(const sp of groups().keys()){const c=catOf(sp);m.set(c,(m.get(c)||0)+1)}return m}
 
 /* ---------- money for one sale ---------- */
