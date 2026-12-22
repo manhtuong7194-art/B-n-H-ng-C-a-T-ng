@@ -24,6 +24,7 @@ const lsSet=(k,v)=>window.sbhKV.set(k,v);
 /* ---------- catalog ---------- */
 const EMBED=JSON.parse($("#catalog-data").textContent);
 let BASE=[],BASEKEY=new Map();
+const CATVER=0;
 let base={rows:null,file:"",updatedAt:0};   // danh mục nhập từ file v5: rows=[{s,q,n,b}]
 function setBase(rows){
   BASE=rows?rows.map(r=>({sp:r.s,qc:r.q,gn0:r.n,gb0:r.b})):EMBED.map(([sp,qc,gn,gb])=>({sp,qc,gn0:gn,gb0:gb}));
@@ -34,14 +35,15 @@ let cat={extra:[],prices:{},updatedAt:0};   // prices: key -> [{from,gn,gb}] sor
 let days={};                                  // "yyyy-mm-dd" -> {sales:[],note:"",updatedAt}
 let _items=null,_groups=null;
 const key=(sp,qc)=>sp+"|"+qc;
-/* đổi tên sản phẩm theo file v5 mới: "tên cũ|quy cách" -> tên mới */
-const RENAME=new Map((()=>{try{return JSON.parse(($("#rename-data")||{}).textContent||"[]")}catch(e){return []}})());
-function migSales(sales,map=RENAME){let ch=false;for(const s of sales||[]){const n=map.get(key(s.sp,s.qc));if(n){s.sp=n;ch=true}}return ch}
+/* đổi tên theo danh mục mới: "tên cũ|quy cách cũ" -> [tên mới, quy cách mới] (hoặc chỉ tên mới) */
+const RENAME=new Map((()=>{try{return JSON.parse(($("#rename-data")||{}).textContent||"[]").map(r=>[r[0],[r[1],r[2]]])}catch(e){return []}})());
+const renTo=(n,qc)=>Array.isArray(n)?n:[n,qc];
+function migSales(sales,map=RENAME){let ch=false;for(const s of sales||[]){const n=map.get(key(s.sp,s.qc));if(n){[s.sp,s.qc]=renTo(n,s.qc);ch=true}}return ch}
 function migCat(map=RENAME){
   let ch=false;const p={};
-  for(const k of Object.keys(cat.prices||{})){const n=map.get(k);if(n){p[n+k.slice(k.indexOf("|"))]=cat.prices[k];ch=true}else p[k]=cat.prices[k]}
+  for(const k of Object.keys(cat.prices||{})){const n=map.get(k);if(n){p[key(...renTo(n,k.slice(k.indexOf("|")+1)))]=cat.prices[k];ch=true}else p[k]=cat.prices[k]}
   if(ch)cat.prices=p;
-  for(const e of cat.extra||[]){const n=map.get(key(e.sp,e.qc));if(n){e.sp=n;ch=true}}
+  for(const e of cat.extra||[]){const n=map.get(key(e.sp,e.qc));if(n){[e.sp,e.qc]=renTo(n,e.qc);ch=true}}
   return ch;
 }
 function invalidate(){_items=null;_groups=null}
@@ -96,14 +98,15 @@ function loadLocal(){
   try{const d=JSON.parse(lsGet("sbh.days")||"{}");if(d&&typeof d==="object")days=d}catch(e){}
   try{const c=JSON.parse(lsGet("sbh.cat")||"null");if(c&&typeof c==="object")cat={extra:c.extra||[],prices:c.prices||{},updatedAt:c.updatedAt||0}}catch(e){}
   try{for(const p of JSON.parse(lsGet("sbh.pending")||"[]"))store.pending.add(p)}catch(e){}
-  try{const b=JSON.parse(lsGet("sbh.base")||"null");if(b&&Array.isArray(b.rows)&&b.rows.length){base={rows:b.rows,file:String(b.file||""),updatedAt:N(b.updatedAt)};setBase(base.rows);invalidate()}}catch(e){}
+  try{const b=JSON.parse(lsGet("sbh.base")||"null");if(b&&Array.isArray(b.rows)&&b.rows.length&&N(b.updatedAt)>CATVER){base={rows:b.rows,file:String(b.file||""),updatedAt:N(b.updatedAt)};setBase(base.rows);invalidate()}}catch(e){}
+  if(!base.rows)store.pending.delete("catbase");
   let ch=false;
   for(const d of Object.keys(days)){if(days[d]&&migSales(days[d].sales)){days[d].updatedAt=Date.now();store.pending.add(d);ch=true}}
   if(migCat()){cat.updatedAt=Date.now();store.pending.add("catalog");ch=true}
   if(ch)saveLocal();
 }
 let _baseSaved=-1;
-function saveLocal(){lsSet("sbh.days",JSON.stringify(days));lsSet("sbh.cat",JSON.stringify(cat));lsSet("sbh.pending",JSON.stringify([...store.pending]));
+function saveLocal(){if(!sync.applying)syncKick();lsSet("sbh.days",JSON.stringify(days));lsSet("sbh.cat",JSON.stringify(cat));lsSet("sbh.pending",JSON.stringify([...store.pending]));
   if(_baseSaved!==base.updatedAt){lsSet("sbh.base",JSON.stringify(base));_baseSaved=base.updatedAt}}
 const docIdFor=name=>name==="catalog"||name==="catbase"?name:"d"+name.replace(/-/g,"");
 function bodyFor(name){
@@ -140,7 +143,7 @@ function onServer(snap){
       if(!loc||N(b.updatedAt)>N(loc.updatedAt)){days[b.date]={sales:Array.isArray(b.sales)?b.sales:[],note:String(b.note||""),updatedAt:N(b.updatedAt)};store.pending.delete(b.date);changed=true;
         if(migSales(days[b.date].sales)){days[b.date].updatedAt=Date.now();store.pending.add(b.date);flush(b.date)}}
     }else if(b.kind==="catbase"){
-      if(N(b.updatedAt)>N(base.updatedAt)&&Array.isArray(b.rows)&&b.rows.length){base={rows:b.rows,file:String(b.file||""),updatedAt:N(b.updatedAt)};setBase(base.rows);invalidate();store.pending.delete("catbase");changed=true}
+      if(N(b.updatedAt)>Math.max(CATVER,N(base.updatedAt))&&Array.isArray(b.rows)&&b.rows.length){base={rows:b.rows,file:String(b.file||""),updatedAt:N(b.updatedAt)};setBase(base.rows);invalidate();store.pending.delete("catbase");changed=true}
     }else if(b.kind==="catalog"){
       if(N(b.updatedAt)>N(cat.updatedAt)){cat={extra:Array.isArray(b.extra)?b.extra:[],prices:b.prices&&typeof b.prices==="object"?b.prices:{},updatedAt:N(b.updatedAt)};store.pending.delete("catalog");invalidate();changed=true;
         if(migCat()){cat.updatedAt=Date.now();store.pending.add("catalog");flush("catalog")}}
@@ -179,6 +182,12 @@ function setStatus(){
   const el=$("#status");let cls="chip",txt;
   const last=N(lsGet("sbh.lastBackup")),has=Object.values(days).some(d=>(d.sales||[]).length),n=last?Math.floor((Date.now()-last)/864e5):null;
   if(window.sbhKV.bad){cls+=" bad";txt="Lỗi lưu – hãy sao lưu ngay"}
+  else if(sync.cfg){const w=sync.busy?0:syncDirty().length;
+    if(sync.err==="key"||sync.err==="html"){cls+=" bad";txt="Lỗi kết nối Sheet"}
+    else if(sync.busy&&!sync.last){txt="Đang đồng bộ…"}
+    else if(sync.err){cls+=" warn";txt=w?"Chờ mạng · "+w+" ngày/mục":"Chờ mạng"}
+    else if(w){txt="Đang gửi…"}
+    else{cls+=" ok";txt="✓ Đã đồng bộ"}}
   else if(!has){cls+=" ok";txt="✓ Lưu trong máy"}
   else if(n==null){cls+=" warn";txt="Chưa sao lưu"}
   else if(n>=7){cls+=" warn";txt="Sao lưu "+n+" ngày trước"}
@@ -632,7 +641,7 @@ async function pickBackup(e){
     if(!cur){applyBackup();return}
     const n=Object.values(o.days).reduce((a,d)=>a+(d.sales||[]).length,0);
     location.hash="them";const el=$("#rs-ask");el.hidden=false;
-    el.innerHTML=`File có <b>${fmtN(n)}</b> món đã bán, app đang có <b>${fmtN(cur)}</b> món. Tiếp tục sẽ <b>thay toàn bộ</b> dữ liệu trong app.<div class="row" style="margin-top:8px"><button class="btn" data-act="rs-no">Hủy</button><button class="btn danger armed block" data-act="rs-yes">Thay toàn bộ</button></div>`;
+    el.innerHTML=`File có <b>${fmtN(n)}</b> món đã bán, app đang có <b>${fmtN(cur)}</b> món. Tiếp tục sẽ <b>thay toàn bộ</b> dữ liệu trong app${sync.cfg?" và trên Google Sheet":""}.<div class="row" style="margin-top:8px"><button class="btn" data-act="rs-no">Hủy</button><button class="btn danger armed block" data-act="rs-yes">Thay toàn bộ</button></div>`;
     setTimeout(()=>el.scrollIntoView({block:"center"}),60);
   }catch(err){toast("File này không phải file dữ liệu của Sổ Bán Hàng")}
 }
@@ -643,10 +652,120 @@ function applyBackup(){
   for(const k of Object.keys(o.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const d=o.days[k]||{};nd[k]={sales:Array.isArray(d.sales)?d.sales:[],note:String(d.note||""),updatedAt:N(d.updatedAt)||now}}
   if(b.length){base={rows:b,file:String((o.base&&o.base.file)||"file chuyển"),updatedAt:now};setBase(b)}
   cat={extra:Array.isArray(c.extra)?c.extra:[],prices:c.prices&&typeof c.prices==="object"?c.prices:{},updatedAt:now};
+  for(const k of Object.keys(days))if(!nd[k])nd[k]={sales:[],note:"",updatedAt:now};
   days=nd;invalidate();saveLocal();
   const n=Object.values(nd).reduce((a,d)=>a+d.sales.length,0);
   renderAll();setStatus();toast(`Đã nhập ${fmtN(BASE.length)} quy cách, ${fmtN(n)} món đã bán`);
 }
+/* ---------- đồng bộ với Google Sheet của người dùng ----------
+   Mỗi ngày bán là một phần. "sh" giữ bản đã khớp với Sheet lần cuối, nhờ đó gộp được từng đơn khi hai máy cùng ghi. */
+const sync={cfg:null,sid:"",rev:0,sh:{},busy:false,again:false,err:null,last:0,timer:null,applying:false,gen:0};
+const canonJ=o=>o===undefined?"":JSON.stringify(o,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>{a[x]=v[x];return a},{}):v);
+const isDay=n=>/^\d{4}-\d{2}-\d{2}$/.test(n);
+const emptyBody=n=>isDay(n)?{sales:[],note:""}:n==="catalog"?{extra:[],prices:{}}:{rows:[],file:"",at:0};
+const byId=l=>{const o={};for(const s of l||[])o[s.id]=s;return o};
+const byKey=l=>{const o={};for(const e of l||[])o[key(e.sp,e.qc)]=e;return o};
+function canonBody(n,d){d=d||emptyBody(n);return isDay(n)?canonJ([byId(d.sales),d.note||""]):n==="catalog"?canonJ([byKey(d.extra),d.prices||{}]):canonJ([d.rows||[],d.at||0])}
+function localBody(n){
+  if(isDay(n))return days[n]?{sales:days[n].sales||[],note:days[n].note||""}:null;
+  if(n==="catalog")return cat.extra.length||Object.keys(cat.prices).length||cat.updatedAt?{extra:cat.extra,prices:cat.prices}:null;
+  return base.rows&&base.rows.length?{rows:base.rows,file:base.file,at:base.updatedAt}:null;
+}
+const syncDirty=()=>[...Object.keys(days).filter(isDay),"catalog","catbase"].filter(n=>{const b=localBody(n);return b&&canonBody(n,b)!==canonBody(n,(sync.sh[n]||{}).d)});
+function mergeMap(S,L,R,pick){
+  const o={};
+  for(const k of new Set([...Object.keys(R),...Object.keys(L)])){
+    const s=canonJ(S[k]),l=canonJ(L[k]),r=canonJ(R[k]);
+    const v=l===s?R[k]:r===s||l===r?L[k]:L[k]===undefined?R[k]:R[k]===undefined?L[k]:pick(L[k],R[k]);
+    if(v!==undefined)o[k]=v;
+  }
+  return o;
+}
+function mergeBody(n,S,L,R){
+  S=S||emptyBody(n);
+  if(isDay(n)){
+    const sn=S.note||"",ln=L.note||"",rn=R.note||"";
+    const note=ln===sn?rn:rn===sn||ln===rn?ln:!ln?rn:!rn?ln:rn+"\n"+ln;
+    return {sales:Object.values(mergeMap(byId(S.sales),byId(L.sales),byId(R.sales),(a,b)=>N(a.t)>N(b.t)?a:b)),note};
+  }
+  if(n==="catalog")return {extra:Object.values(mergeMap(byKey(S.extra),byKey(L.extra),byKey(R.extra),a=>a)),
+    prices:mergeMap(S.prices||{},L.prices||{},R.prices||{},(a,b)=>{const m=new Map();for(const e of [...b,...a])m.set(e.from,e);return [...m.values()].sort((x,y)=>x.from<y.from?-1:1)})};
+  const l=canonBody(n,L),r=canonBody(n,R),s=canonBody(n,S);
+  return l===s?R:r===s?L:N(R.at)>=N(L.at)?R:L;
+}
+function takeRemote(n,R){
+  const S=(sync.sh[n]||{}).d,L=localBody(n)||S||emptyBody(n);const M=mergeBody(n,S,L,R);
+  if(localBody(n)&&canonBody(n,M)===canonBody(n,L))return false;
+  if(isDay(n))days[n]={sales:M.sales,note:M.note,updatedAt:Date.now()};
+  else if(n==="catalog")cat={extra:M.extra,prices:M.prices,updatedAt:Date.now()};
+  else if(M.rows&&M.rows.length){base={rows:M.rows,file:String(M.file||""),updatedAt:N(M.at)};setBase(base.rows)}
+  invalidate();return true;
+}
+const saveSync=()=>lsSet("sbh.sync",JSON.stringify({cfg:sync.cfg,sid:sync.sid,rev:sync.rev,sh:sync.sh,last:sync.last}));
+function loadSync(){try{const o=JSON.parse(lsGet("sbh.sync")||"null");if(o&&o.cfg)Object.assign(sync,{cfg:o.cfg,sid:o.sid||"",rev:N(o.rev),sh:o.sh||{},last:N(o.last)})}catch(e){}}
+async function syncCall(cfg,body){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),45000);let txt;
+  try{const r=await fetch(cfg.url,{method:"POST",body:JSON.stringify({k:cfg.k,...body}),headers:{"Content-Type":"text/plain;charset=utf-8"},redirect:"follow",credentials:"omit",cache:"no-store",signal:ac.signal});txt=await r.text()}
+  catch(e){throw navigator.onLine===false?"offline":"net"}finally{clearTimeout(t)}
+  let o;try{o=JSON.parse(txt)}catch(e){throw "html"}
+  if(!o||!o.ok)throw o&&o.err==="key"?"key":"server";
+  return o;
+}
+const SYNCERR={offline:"Đang mất mạng. Đơn vẫn lưu trong máy và sẽ tự gửi khi có mạng.",net:"Chưa gọi được Google Sheet. App sẽ tự thử lại. Nếu lần đầu kết nối đã báo lỗi này, kiểm tra lại link và mục “Ai có quyền truy cập: Bất kỳ ai”.",html:"Link chưa đúng quyền. Khi triển khai, chọn “Ai có quyền truy cập: Bất kỳ ai” và dùng link kết thúc bằng /exec.",key:"Mã bí mật không đúng. Xem lại ở sheet “Kết nối”.",server:"Google Sheet đang bận hoặc báo lỗi. App sẽ tự thử lại."};
+async function syncNow(){
+  if(!sync.cfg)return;if(sync.busy){sync.again=true;return}
+  const cfg=sync.cfg,gen=sync.gen;sync.busy=true;sync.again=false;clearTimeout(sync.timer);setStatus();let changed=false;
+  try{
+    for(let i=0;i<8;i++){
+      const push=syncDirty().map(n=>({n,b:N((sync.sh[n]||{}).r),d:JSON.parse(JSON.stringify(localBody(n)))}));
+      const o=await syncCall(cfg,{since:sync.rev,push});
+      if(gen!==sync.gen)return;
+      if((sync.sid&&sync.sid!==o.sid)||N(o.rev)<sync.rev||(o.acc||[]).some(a=>a.r<0)){sync.sid=o.sid;sync.rev=0;sync.sh={};continue}  // Sheet khác hoặc đã khôi phục bản cũ: gộp lại từ đầu, không xóa gì
+      sync.sid=o.sid;
+      for(const a of o.acc||[]){const p=push.find(x=>x.n===a.n);if(p)sync.sh[a.n]={r:a.r,d:p.d}}
+      let ch=false;for(const x of o.docs||[]){if(takeRemote(x.n,x.d))ch=true;sync.sh[x.n]={r:x.r,d:x.d}}
+      sync.rev=N(o.rev);
+      if(ch){changed=true;sync.applying=true;saveLocal();sync.applying=false}
+      sync.last=Date.now();saveSync();                       // luôn ghi sau dữ liệu bán hàng
+      if(!syncDirty().length)break;
+    }
+    sync.err=null;
+  }catch(e){if(gen===sync.gen)sync.err=typeof e==="string"?e:"server";if(typeof e!=="string")console.error(e)}
+  finally{sync.busy=false;if(changed)renderAll();setStatus();renderSync();if(sync.cfg&&sync.again){sync.again=false;syncKick(300)}}
+}
+function syncKick(ms=1200){if(!sync.cfg||sync.applying)return;clearTimeout(sync.timer);sync.timer=setTimeout(syncNow,ms)}
+const syncB64={enc:s=>btoa(unescape(encodeURIComponent(s))),dec:s=>decodeURIComponent(escape(atob(s)))};
+const syncCode=()=>"SBH1."+syncB64.enc(JSON.stringify([sync.cfg.url,sync.cfg.k]));
+async function syncConnect(){
+  let url=$("#sy-url").value.trim(),k=$("#sy-key").value.trim();const st=$("#sy-msg");
+  const m=(url+" "+k).match(/SBH1\.([A-Za-z0-9+/=]+)/);if(m){try{[url,k]=JSON.parse(syncB64.dec(m[1]))}catch(e){st.textContent="Mã kết nối bị thiếu ký tự, hãy sao chép lại.";return}}
+  if(!/^https:\/\/script\.google\.com\/(a\/)?macros\/.+\/exec$/.test(url)){st.textContent="Link phải bắt đầu bằng https://script.google.com/macros/ và kết thúc bằng /exec.";return}
+  if(!k){st.textContent="Bạn chưa dán mã bí mật.";return}
+  const b=$("#sy-go");b.disabled=true;st.textContent="Đang kết nối, có thể mất vài giây…";
+  try{const o=await syncCall({url,k},{since:Number.MAX_SAFE_INTEGER,push:[]});
+    sync.gen++;Object.assign(sync,{cfg:{url,k},sid:o.sid,rev:0,sh:{},err:null,last:0});saveSync();$("#sy-url").value=$("#sy-key").value="";st.textContent="";
+    renderSync();await syncNow();if(!sync.err)toast("Đã kết nối và đồng bộ")}
+  catch(e){st.textContent=SYNCERR[e]||SYNCERR.server}finally{b.disabled=false}
+}
+function syncOff(){sync.gen++;Object.assign(sync,{cfg:null,sid:"",rev:0,sh:{},err:null,last:0});clearTimeout(sync.timer);lsSet("sbh.sync","");setStatus();renderSync();toast("Đã ngắt kết nối. Dữ liệu vẫn còn trong máy và trên Sheet")}
+function renderSync(){
+  const on=!!sync.cfg;$("#sy-off").hidden=on;$("#sy-on").hidden=!on;if(!on)return;
+  const n=syncDirty().length;
+  $("#sy-st").innerHTML=sync.busy?"Đang đồng bộ…":sync.err?`<b style="color:var(--bad)">${esc(SYNCERR[sync.err]||SYNCERR.server)}</b>`:`<b style="color:var(--good)">✓ Đang đồng bộ tự động.</b>`;
+  $("#sy-last").textContent=(sync.last?"Lần cuối: "+new Date(sync.last).toLocaleString("vi-VN"):"Chưa đồng bộ lần nào")+(n?` · ${n} phần chờ gửi`:"");
+}
+function syncStart(){
+  loadSync();renderSync();
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncKick(200)});
+  window.addEventListener("online",()=>syncKick(500));window.addEventListener("pageshow",()=>syncKick(400));
+  setInterval(()=>{if(!document.hidden)syncKick(0)},60000);
+  $("#sy-go").addEventListener("click",syncConnect);
+  $("#sy-now").addEventListener("click",()=>syncNow());
+  $("#sy-copy").addEventListener("click",async()=>{const c=syncCode();try{await navigator.clipboard.writeText(c);toast("Đã sao chép. Dán vào app trên máy kia")}catch(e){const t=$("#sy-code");t.hidden=false;t.value=c;t.select()}});
+  $("#sy-dis").addEventListener("click",e=>{const b=e.currentTarget;if(b.dataset.sure){delete b.dataset.sure;b.textContent="Ngắt kết nối";syncOff()}else{b.dataset.sure=1;b.textContent="Bấm lần nữa để ngắt";setTimeout(()=>{delete b.dataset.sure;b.textContent="Ngắt kết nối"},4000)}});
+  syncKick(100);
+}
+
 async function doCopy(){
   const rows=exportRows();if(!rows.length){toast("Không có dữ liệu trong khoảng ngày này");return}
   const dmy=x=>x.slice(8)+"/"+x.slice(5,7)+"/"+x.slice(0,4);
@@ -769,7 +888,7 @@ function applyImport(){
 function renderStoreInfo(){
   const el=$("#store-info");if(!el)return;
   const nd=Object.keys(days).filter(d=>(days[d].sales||[]).length).length,ns=Object.values(days).reduce((a,d)=>a+(d.sales||[]).length,0);
-  el.innerHTML=`<b>Dữ liệu nằm trong iPhone này.</b> Gỡ app là mất phần chưa sao lưu, nên mỗi tuần hãy xuất Excel hoặc sao lưu vào Google Drive.<br><span class="muted">${ns} món đã bán trong ${nd} ngày · ${BASE.length} quy cách.</span>`;
+  el.innerHTML=`${sync.cfg?"<b>Dữ liệu nằm trong máy này và trên Google Sheet của bạn.</b> Mất máy hay gỡ app vẫn lấy lại được bằng cách kết nối lại.":"<b>Dữ liệu chỉ nằm trong máy này.</b> Gỡ app là mất phần chưa sao lưu. Kết nối Google Sheet ở trên để tự đồng bộ, hoặc mỗi tuần sao lưu một lần."}<br><span class="muted">${ns} món đã bán trong ${nd} ngày · ${BASE.length} quy cách.</span>`;
   const dl=$("#sp-list");if(dl&&dl.options.length!==groups().size)dl.innerHTML=[...groups().keys()].map(n=>`<option value="${esc(n)}"></option>`).join("");
 }
 
@@ -779,7 +898,7 @@ function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:"ban"}
 function renderAll(){const v=view();document.body.classList.toggle("wide",v==="thong-ke");
   for(const x of VIEWS)$("#v-"+x).hidden=x!==v;
   for(const a of document.querySelectorAll("nav.tabs a"))a.toggleAttribute("aria-current",a.dataset.v===v),a.dataset.v===v&&a.setAttribute("aria-current","page");
-  if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="them"){renderExport();renderCatalog();renderImport();renderStoreInfo()}
+  if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="them"){renderSync();renderExport();renderCatalog();renderImport();renderStoreInfo()}
 }
 window.addEventListener("hashchange",()=>{renderAll();window.scrollTo(0,0)});
 document.addEventListener("click",e=>{
@@ -852,4 +971,5 @@ loadLocal();
 if(!location.hash){try{history.replaceState(null,"","#ban")}catch(e){}}
 renderAll();setStatus();
 connect();
+syncStart();
 };

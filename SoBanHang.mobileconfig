@@ -92,13 +92,13 @@
 			<key>PayloadType</key>
 			<string>com.apple.webClip.managed</string>
 			<key>PayloadUUID</key>
-			<string>38BB1EF7-E235-541B-9A03-011442FD98FD</string>
+			<string>8A56267E-E087-5332-915C-EE0E896BD267</string>
 			<key>PayloadVersion</key>
 			<integer>1</integer>
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://manhtuong7194-art.github.io/so-ban-hang/</string>
+			<string>https://manhtuong7194-art.github.io/B-n-H-ng-C-a-T-ng/</string>
 		</dict>
 	</array>
 	<key>PayloadDescription</key>
@@ -114,7 +114,7 @@
 	<key>PayloadType</key>
 	<string>Configuration</string>
 	<key>PayloadUUID</key>
-	<string>9AC0C136-F98D-5653-8792-BAAB191DD94C</string>
+	<string>8997FB90-E0C1-5C6B-834D-E3EB8541FBE7</string>
 	<key>PayloadVersion</key>
 	<integer>1</integer>
 </dict>

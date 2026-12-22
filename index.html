@@ -25,6 +25,7 @@ input,select,textarea{font-size:16px!important}
 .setup{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 16px;display:flex;flex-direction:column;gap:12px}
 .setup b.h{font-size:19px}
 label.btn{display:grid;place-items:center;text-align:center;cursor:pointer}
+.grid2>*{min-width:0}input[type=date]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
 
 /* Layout: one phone-width column, sticky header, fixed bottom tab bar; screens swap by hash. */
 :root{
@@ -288,7 +289,7 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
       <b class="h">Đưa dữ liệu vào app</b>
       <div class="muted">Làm một lần. Chọn file <b>SoBanHang_ChuyenApp.json</b> tạo từ Sổ Bán Hàng trong Claude: app sẽ có đủ danh mục, giá và các món đã bán.</div>
       <label class="btn primary">Chọn file chuyển dữ liệu<input type="file" id="rs-file1" accept=".json,application/json" hidden></label>
-      <div class="small muted">Chưa có file đó? Vào <a href="#them">Xuất &amp; giá</a> để nhập danh mục từ file Quan_Ly_Ban_Hang_v5.xlsx.</div>
+      <div class="small muted">Chưa có file đó? Vào <a href="#them">Xuất &amp; giá</a> để kết nối Google Sheet đã có dữ liệu, hoặc nhập danh mục từ file v5.</div>
     </div>
     <div class="datebar">
       <button class="icon-btn" data-act="day-prev" aria-label="Ngày trước">‹</button>
@@ -384,6 +385,24 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
 
   <!-- THÊM -->
   <section class="view" id="v-them" hidden>
+    <h2>Đồng bộ Google Sheet</h2>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div id="sy-off" style="display:flex;flex-direction:column;gap:10px">
+        <div class="small muted">Điện thoại và máy tính dùng chung một sổ, tự cập nhật khi có mạng. Dán link và mã từ Google Sheet của bạn, hoặc dán mã kết nối (SBH1…) sao chép từ máy đã kết nối.</div>
+        <div><label class="lab" for="sy-url">Link triển khai hoặc mã kết nối</label><input class="field" id="sy-url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec"></div>
+        <div><label class="lab" for="sy-key">Mã bí mật (bỏ trống nếu dùng mã SBH1…)</label><input class="field" id="sy-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <button class="btn primary block" id="sy-go">Kết nối</button>
+        <div class="small" id="sy-msg" role="status" style="color:var(--bad)"></div>
+      </div>
+      <div id="sy-on" hidden style="display:flex;flex-direction:column;gap:10px">
+        <div id="sy-st" role="status"></div><div class="small muted" id="sy-last"></div>
+        <button class="btn primary block" id="sy-now">Đồng bộ ngay</button>
+        <button class="btn block" id="sy-copy">Sao chép mã kết nối cho máy khác</button>
+        <textarea class="field copybox" id="sy-code" hidden readonly aria-label="Mã kết nối"></textarea>
+        <div class="small muted">Mã kết nối mở được sổ bán hàng của bạn, chỉ gửi cho chính mình.</div>
+        <button class="btn block" id="sy-dis">Ngắt kết nối</button>
+      </div>
+    </div>
     <h2>Gửi về máy tính</h2>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div class="grid2">
