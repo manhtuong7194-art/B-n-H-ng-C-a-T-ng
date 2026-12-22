@@ -1,4 +1,5 @@
-(function(){
+/* Sổ Bán Hàng – phần chính. boot.js nạp dữ liệu từ máy xong mới gọi. */
+window.sbhStart=function(){
 "use strict";
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -16,18 +17,33 @@ const parseDs=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d
 const addDays=(s,n)=>{const d=parseDs(s);d.setDate(d.getDate()+n);return ds(d)};
 const WD=["CN","T2","T3","T4","T5","T6","T7"];
 const viDate=s=>{const d=parseDs(s);return WD[d.getDay()]+", "+pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear()};
-const dmy=x=>x.slice(8)+"/"+x.slice(5,7)+"/"+x.slice(0,4);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const key=(sp,qc)=>sp+"|"+qc;
+const lsGet=k=>window.sbhKV.get(k);
+const lsSet=(k,v)=>window.sbhKV.set(k,v);
 
-/* ---------- state ---------- */
-let BASE=[];                                   // [{sp,qc,gn0,gb0}] from the v5 workbook
-let BASEKEY=new Map();
-let cat={extra:[],prices:{},updatedAt:0};      // prices: key -> [{from,gn,gb}]
-let days={};                                   // "yyyy-mm-dd" -> {sales:[],note:""}
-let meta={lastExport:0};
+/* ---------- catalog ---------- */
+const EMBED=JSON.parse($("#catalog-data").textContent);
+let BASE=[],BASEKEY=new Map();
+let base={rows:null,file:"",updatedAt:0};   // danh mục nhập từ file v5: rows=[{s,q,n,b}]
+function setBase(rows){
+  BASE=rows?rows.map(r=>({sp:r.s,qc:r.q,gn0:r.n,gb0:r.b})):EMBED.map(([sp,qc,gn,gb])=>({sp,qc,gn0:gn,gb0:gb}));
+  BASEKEY=new Map(BASE.map(it=>[it.sp+"|"+it.qc,it]));
+}
+setBase(null);
+let cat={extra:[],prices:{},updatedAt:0};   // prices: key -> [{from,gn,gb}] sorted by from
+let days={};                                  // "yyyy-mm-dd" -> {sales:[],note:"",updatedAt}
 let _items=null,_groups=null;
-function setBase(list){BASE=list;BASEKEY=new Map(BASE.map(it=>[key(it.sp,it.qc),it]));invalidate()}
+const key=(sp,qc)=>sp+"|"+qc;
+/* đổi tên sản phẩm theo file v5 mới: "tên cũ|quy cách" -> tên mới */
+const RENAME=new Map((()=>{try{return JSON.parse(($("#rename-data")||{}).textContent||"[]")}catch(e){return []}})());
+function migSales(sales,map=RENAME){let ch=false;for(const s of sales||[]){const n=map.get(key(s.sp,s.qc));if(n){s.sp=n;ch=true}}return ch}
+function migCat(map=RENAME){
+  let ch=false;const p={};
+  for(const k of Object.keys(cat.prices||{})){const n=map.get(k);if(n){p[n+k.slice(k.indexOf("|"))]=cat.prices[k];ch=true}else p[k]=cat.prices[k]}
+  if(ch)cat.prices=p;
+  for(const e of cat.extra||[]){const n=map.get(key(e.sp,e.qc));if(n){e.sp=n;ch=true}}
+  return ch;
+}
 function invalidate(){_items=null;_groups=null}
 function priceAt(it,date){
   const h=cat.prices[key(it.sp,it.qc)]||[];let p=null;
@@ -48,102 +64,181 @@ function groups(){
   _groups=m;return m;
 }
 const findItem=(sp,qc)=>items().find(it=>it.sp===sp&&it.qc===qc);
+/* nhóm lớn: theo chữ đầu của tên sản phẩm */
+const CATS=[["ban","Bàn"],["ghe","Ghế"],["ke","Kệ"],["tu","Tủ"],["nem","Nệm"],["giuong","Giường"],["sofa","Sofa"],["khac","Khác"]];
+const CATLABEL=new Map(CATS);
+function catOf(sp){const w=norm(sp).trim().split(/[^a-z0-9]+/)[0];return w!=="khac"&&CATLABEL.has(w)?w:"khac"}
+const CATICON={
+ban:'<path d="M3 8h18v3H3z"/><path d="M5 11v9M19 11v9"/>',
+ghe:'<path d="M7 3h3v9"/><path d="M7 3v9"/><path d="M5 12h14v3H5z"/><path d="M7 15v6M17 15v6"/>',
+ke:'<rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M4 9h16M4 15h16M8 5.5v2M11 5.5v2"/>',
+tu:'<rect x="4" y="3" width="16" height="16" rx="1.5"/><path d="M12 3v16M10 10v2M14 10v2M6.5 19v2M17.5 19v2"/>',
+nem:'<rect x="2" y="9" width="20" height="7" rx="2.5"/><path d="M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01"/>',
+giuong:'<path d="M3 5v15M3 14h18v6M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="1.6"/>',
+sofa:'<path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z"/><path d="M5 17v2M19 17v2"/>',
+khac:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'};
+const ico=c=>`<svg class="ci" viewBox="0 0 24 24" aria-hidden="true">${CATICON[c]||CATICON.khac}</svg>`;
+/* ảnh minh họa theo "sản phẩm|quy cách" → file ảnh của trang */
+const PIMG={"Ghế Xoay Văn Phòng|Có tựa đầu":"ghe-xoay-co-tua-dau.jpg",
+"Ghế Xoay Văn Phòng|Không Tựa đầu L1":"ghe-xoay-khong-tua-dau-l1.jpg"};
+const pimg=(sp,qc)=>PIMG[sp+"|"+qc]||"";
+function setShImg(){const el=$("#sh-img");if(!el||!edit)return;const u=pimg(edit.sp,$("#f-qc").value);el.hidden=!u;if(u){el.src=u;el.alt=edit.sp+" – "+$("#f-qc").value}else el.removeAttribute("src")}
+function catCounts(){const m=new Map();for(const sp of groups().keys()){const c=catOf(sp);m.set(c,(m.get(c)||0)+1)}return m}
+
+/* ---------- money for one sale ---------- */
 function calc(s){const price=s.gbtt!=null?s.gbtt:s.gb;const dt=N(s.sl)*N(price);const von=N(s.sl)*N(s.gn);const gt=N(s.gt);return {price,dt,von,gt,lai:dt-gt-von}}
 function sumSales(list){const r={n:0,sl:0,dt:0,von:0,gt:0,lai:0};for(const s of list){const c=calc(s);r.n++;r.sl+=N(s.sl);r.dt+=c.dt;r.von+=c.von;r.gt+=c.gt;r.lai+=c.lai}return r}
 function salesBetween(from,to){const out=[];for(const d of Object.keys(days).sort()){if(d>=from&&d<=to)for(const s of days[d].sales||[])out.push({...s,date:d})}return out}
 
-/* ---------- storage: IndexedDB in this phone (localStorage if unavailable) ---------- */
-const store={idb:null,ok:true};
-function openDB(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open("sobanhang",1)}catch(e){rej(e);return}
-  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("days"))d.createObjectStore("days");if(!d.objectStoreNames.contains("meta"))d.createObjectStore("meta")};
-  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-function idbAll(name){return new Promise((res,rej)=>{const out={};const rq=store.idb.transaction(name,"readonly").objectStore(name).openCursor();
-  rq.onsuccess=()=>{const c=rq.result;if(c){out[c.key]=c.value;c.continue()}else res(out)};rq.onerror=()=>rej(rq.error)})}
-function idbTx(name,fn){return new Promise((res,rej)=>{const tx=store.idb.transaction(name,"readwrite");fn(tx.objectStore(name));tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)})}
-const ls={get:k=>{try{return JSON.parse(localStorage.getItem("sbh2."+k)||"null")}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem("sbh2."+k,JSON.stringify(v));return true}catch(e){return false}}};
-async function loadAll(){
-  try{store.idb=await openDB();const d=await idbAll("days");const m=await idbAll("meta");
-    days=d||{};if(m.base)setBase(m.base);if(m.cat)cat=m.cat;if(m.meta)meta={...meta,...m.meta};
-  }catch(e){store.idb=null;days=ls.get("days")||{};const b=ls.get("base");if(b)setBase(b);cat=ls.get("cat")||cat;meta={...meta,...(ls.get("meta")||{})}}
-  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+/* ---------- storage: claude db with a local mirror ---------- */
+const store={mode:"local",col:null,pending:new Set(),queues:{},synced:false,err:null,timer:null};
+function loadLocal(){
+  try{const d=JSON.parse(lsGet("sbh.days")||"{}");if(d&&typeof d==="object")days=d}catch(e){}
+  try{const c=JSON.parse(lsGet("sbh.cat")||"null");if(c&&typeof c==="object")cat={extra:c.extra||[],prices:c.prices||{},updatedAt:c.updatedAt||0}}catch(e){}
+  try{for(const p of JSON.parse(lsGet("sbh.pending")||"[]"))store.pending.add(p)}catch(e){}
+  try{const b=JSON.parse(lsGet("sbh.base")||"null");if(b&&Array.isArray(b.rows)&&b.rows.length){base={rows:b.rows,file:String(b.file||""),updatedAt:N(b.updatedAt)};setBase(base.rows);invalidate()}}catch(e){}
+  let ch=false;
+  for(const d of Object.keys(days)){if(days[d]&&migSales(days[d].sales)){days[d].updatedAt=Date.now();store.pending.add(d);ch=true}}
+  if(migCat()){cat.updatedAt=Date.now();store.pending.add("catalog");ch=true}
+  if(ch)saveLocal();
 }
-async function persistDay(date){
-  const d=days[date];const empty=!d||(!(d.sales||[]).length&&!d.note);if(empty)delete days[date];
-  try{
-    if(store.idb)await idbTx("days",os=>{empty?os.delete(date):os.put(d,date)});
-    else if(!ls.set("days",days))throw new Error("full");
-    store.ok=true;
-  }catch(e){store.ok=false;toast("Không lưu được vào máy – hãy xuất Excel ngay")}
+let _baseSaved=-1;
+function saveLocal(){lsSet("sbh.days",JSON.stringify(days));lsSet("sbh.cat",JSON.stringify(cat));lsSet("sbh.pending",JSON.stringify([...store.pending]));
+  if(_baseSaved!==base.updatedAt){lsSet("sbh.base",JSON.stringify(base));_baseSaved=base.updatedAt}}
+const docIdFor=name=>name==="catalog"||name==="catbase"?name:"d"+name.replace(/-/g,"");
+function bodyFor(name){
+  if(name==="catalog")return {kind:"catalog",extra:cat.extra,prices:cat.prices,updatedAt:cat.updatedAt};
+  if(name==="catbase")return {kind:"catbase",rows:base.rows||[],file:base.file,updatedAt:base.updatedAt};
+  const d=days[name]||{sales:[],note:"",updatedAt:Date.now()};
+  return {kind:"day",date:name,year:+name.slice(0,4),month:+name.slice(5,7),sales:d.sales,note:d.note||"",updatedAt:d.updatedAt};
+}
+function stampOf(name){return name==="catalog"?cat.updatedAt:name==="catbase"?base.updatedAt:(days[name]&&days[name].updatedAt)}
+function persist(name){store.pending.add(name);saveLocal();flush(name);setStatus()}
+function flush(name){
+  if(!store.col)return;
+  const prev=store.queues[name]||Promise.resolve();
+  const run=prev.then(async()=>{
+    if(!store.pending.has(name))return;
+    const body=JSON.parse(JSON.stringify(bodyFor(name)));const stamp=body.updatedAt;
+    let tries=0;
+    while(tries<2){
+      try{await store.col.doc(docIdFor(name)).set(body);if(stampOf(name)===stamp){store.pending.delete(name);saveLocal()}store.err=null;break}
+      catch(e){store.err=(e&&e.code)||"unavailable";if(store.err!=="unavailable"||tries>0)break;await new Promise(r=>setTimeout(r,600+Math.random()*900))}
+      tries++;
+    }
+    setStatus();
+  });
+  store.queues[name]=run.catch(()=>{});
+}
+function flushAll(){for(const n of [...store.pending])flush(n)}
+function onServer(snap){
+  let changed=false;
+  for(const doc of snap.docs){
+    const b=doc.data();if(!b)continue;
+    if(b.kind==="day"&&typeof b.date==="string"){
+      const loc=days[b.date];
+      if(!loc||N(b.updatedAt)>N(loc.updatedAt)){days[b.date]={sales:Array.isArray(b.sales)?b.sales:[],note:String(b.note||""),updatedAt:N(b.updatedAt)};store.pending.delete(b.date);changed=true;
+        if(migSales(days[b.date].sales)){days[b.date].updatedAt=Date.now();store.pending.add(b.date);flush(b.date)}}
+    }else if(b.kind==="catbase"){
+      if(N(b.updatedAt)>N(base.updatedAt)&&Array.isArray(b.rows)&&b.rows.length){base={rows:b.rows,file:String(b.file||""),updatedAt:N(b.updatedAt)};setBase(base.rows);invalidate();store.pending.delete("catbase");changed=true}
+    }else if(b.kind==="catalog"){
+      if(N(b.updatedAt)>N(cat.updatedAt)){cat={extra:Array.isArray(b.extra)?b.extra:[],prices:b.prices&&typeof b.prices==="object"?b.prices:{},updatedAt:N(b.updatedAt)};store.pending.delete("catalog");invalidate();changed=true;
+        if(migCat()){cat.updatedAt=Date.now();store.pending.add("catalog");flush("catalog")}}
+    }
+  }
+  if(!snap.metadata.fromCache){
+    clearTimeout(store.timer);store.timer=null;
+    if(!store.synced){
+      store.synced=true;
+      const server=new Map(snap.docs.map(d=>[d.id,d.data()||{}]));
+      for(const name of Object.keys(days)){const s=server.get(docIdFor(name));if(!s||N(s.updatedAt)<N(days[name].updatedAt))store.pending.add(name)}
+      const sc=server.get("catalog");if(cat.updatedAt&&(!sc||N(sc.updatedAt)<cat.updatedAt))store.pending.add("catalog");
+      const sb=server.get("catbase");if(base.updatedAt&&(!sb||N(sb.updatedAt)<base.updatedAt))store.pending.add("catbase");
+      flushAll();
+    }
+  }
+  saveLocal();
+  if(changed)renderAll();
   setStatus();
 }
-async function persistMeta(k,v){
-  try{if(store.idb)await idbTx("meta",os=>os.put(v,k));else if(!ls.set(k,v))throw new Error("full");store.ok=true}
-  catch(e){store.ok=false;toast("Không lưu được vào máy")}
-  setStatus();
+async function connect(){
+  const use=n=>(window.claude&&typeof window.claude.use==="function")?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+  use("downloads").then(d=>{store.downloads=d;renderExport()});
+  const [db,user]=await Promise.all([use("db"),use("user")]);
+  let id=null;if(user){try{id=await user.id()}catch(e){}}
+  if(!db||!id){store.mode="local";setStatus();renderStoreInfo();return}
+  try{store.col=db.collection("data/users/"+id)}catch(e){store.mode="local";setStatus();return}
+  store.mode="db";setStatus();
+  store.timer=setTimeout(()=>{store.err="slow";setStatus()},10000);
+  const sub=q=>q.onSnapshot(onServer,e=>{store.err=(e&&e.code)||"unavailable";setStatus()});
+  try{sub(store.col.orderBy("updatedAt","desc").limit(1000))}catch(e){try{sub(store.col)}catch(e2){store.err="unavailable";setStatus()}}
+  flushAll();
 }
-const saveCat=()=>{cat.updatedAt=Date.now();invalidate();return persistMeta("cat",cat)};
-async function replaceAll(newDays){
-  days=newDays;
-  if(store.idb){await idbTx("days",os=>{os.clear();for(const [k,v] of Object.entries(days))os.put(v,k)})}else ls.set("days",days);
-}
-
-/* ---------- status chip: reminds to back up ---------- */
+window.addEventListener("online",flushAll);
 function setStatus(){
-  const el=$("#status");const ns=Object.values(days).reduce((a,d)=>a+(d.sales||[]).length,0);
-  let cls="chip",txt;
-  if(!store.ok){cls+=" bad";txt="Lỗi lưu – xuất Excel ngay"}
-  else if(!ns){cls+=" ok";txt="✓ Lưu trong máy"}
-  else{const dd=meta.lastExport?Math.floor((Date.now()-meta.lastExport)/864e5):null;
-    if(dd==null){cls+=" warn";txt="Chưa sao lưu lần nào"}
-    else if(dd>=7){cls+=" warn";txt=`Sao lưu ${dd} ngày trước`}
-    else{cls+=" ok";txt=dd===0?"✓ Đã sao lưu hôm nay":`✓ Sao lưu ${dd} ngày trước`}}
+  const el=$("#status");let cls="chip",txt;
+  const last=N(lsGet("sbh.lastBackup")),has=Object.values(days).some(d=>(d.sales||[]).length),n=last?Math.floor((Date.now()-last)/864e5):null;
+  if(window.sbhKV.bad){cls+=" bad";txt="Lỗi lưu – hãy sao lưu ngay"}
+  else if(!has){cls+=" ok";txt="✓ Lưu trong máy"}
+  else if(n==null){cls+=" warn";txt="Chưa sao lưu"}
+  else if(n>=7){cls+=" warn";txt="Sao lưu "+n+" ngày trước"}
+  else{cls+=" ok";txt=n?"✓ Sao lưu "+n+" ngày trước":"✓ Đã sao lưu hôm nay"}
   el.className=cls;el.textContent=txt;
-  const bi=$("#backup-info");
-  if(bi)bi.innerHTML=meta.lastExport?`Lần xuất đầy đủ gần nhất: <b>${dmy(ds(new Date(meta.lastExport)))}</b>. Nên xuất ít nhất mỗi tuần.`:`<b style="color:var(--brass)">Chưa xuất lần nào.</b> Dữ liệu chỉ nằm trong iPhone này; hãy xuất để có bản trên Google Drive.`;
-  const si=$("#store-info");
-  if(si){const nd=Object.keys(days).filter(d=>(days[d].sales||[]).length).length;si.textContent=`${ns} món đã bán trong ${nd} ngày · danh mục ${BASE.length} quy cách${cat.extra.length?` + ${cat.extra.length} mới thêm`:""}. Dữ liệu lưu trong iPhone này; xóa app hoặc xóa dữ liệu Safari sẽ mất dữ liệu chưa sao lưu.`}
+  renderStoreInfo();
 }
 
 /* ---------- ui state ---------- */
 let curDate=today();
 let openSp=null;
+let curCat=(()=>{const c=lsGet("sbh.catSel");return c&&CATLABEL.has(c)?c:null})();
+function setCat(c){curCat=c&&CATLABEL.has(c)?c:null;lsSet("sbh.catSel",curCat||"")}
 let year=+today().slice(0,4),metric="sl",selMonth=0;
-let edit=null;
-function toast(msg){const t=$("#toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>{t.hidden=true},2400)}
-function haptic(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
+let edit=null;   // {mode:"add"|"edit", date, id, sp}
+function toast(msg){const t=$("#toast");t.textContent=msg;lastDeleted=null;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>{t.hidden=true},2200)}
 
 /* ---------- BÁN HÀNG ---------- */
 function renderBan(){
-  const has=BASE.length||cat.extra.length;
-  $("#onboard").hidden=!!has;$("#ban-main").hidden=!has;
-  if(!has)return;
+  {const no=!items().length;$("#setup").hidden=!no;for(const id of ["cats","ban-sum","plist"])$("#"+id).hidden=no;$("#q").parentElement.hidden=no;$("#v-ban .datebar").hidden=no;$("#fav-wrap").hidden=no;if(no)return}
   $("#ban-date").textContent=viDate(curDate);
   $("#ban-date-sub").textContent=curDate===today()?"hôm nay":"ngày bán (không phải hôm nay)";
   $("#ban-date-in").value=curDate;
-  const r=sumSales((days[curDate]||{}).sales||[]);const td=curDate===today()?"hôm nay":"ngày này";
-  $("#ban-sum").innerHTML=r.n?`<span><span class="small">Đã bán ${td}</span><br><b class="num">${vnd(r.dt)}</b></span><span class="small num" style="text-align:right">${fmtN(r.sl)} cái · ${r.n} lượt<br>lãi ${vnd(r.lai)} ›</span>`
-    :`<span><span class="small">Chưa bán món nào ${td}</span><br><b>Chọn sản phẩm bên dưới</b></span><span class="small">Tổng kết ›</span>`;
-  renderFav();renderPlist();
+  const r=sumSales((days[curDate]||{}).sales||[]);
+  $("#ban-sum").innerHTML=r.n?`<span><span class="small">Đã bán ${curDate===today()?"hôm nay":"ngày này"}</span><br><b class="num">${vnd(r.dt)}</b></span><span class="small num">${fmtN(r.sl)} cái · ${r.n} lượt<br>lãi ${vnd(r.lai)} ›</span>`
+    :`<span><span class="small">Chưa bán món nào ${curDate===today()?"hôm nay":"ngày này"}</span><br><b>Chọn sản phẩm bên dưới</b></span><span class="small">Tổng kết ›</span>`;
+  renderCats();renderFav();renderPlist();
+}
+function renderCats(){
+  const cnt=catCounts();
+  $("#cats").innerHTML=CATS.map(([k,l])=>`<button data-act="cat" data-c="${k}" aria-pressed="${curCat===k}"><b>${ico(k)}${l}</b><span class="num">${cnt.get(k)||0} loại</span></button>`).join("");
+  $("#q").placeholder=curCat?`Tìm trong nhóm ${CATLABEL.get(curCat)}…`:"Tìm sản phẩm hoặc quy cách…";
 }
 function renderFav(){
   const from=addDays(today(),-90),cnt=new Map();
   for(const s of salesBetween(from,today()))cnt.set(s.sp,(cnt.get(s.sp)||0)+N(s.sl));
   let top=[...cnt.entries()].filter(([sp])=>groups().has(sp)).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);
   if(!top.length)top=[...groups().keys()].slice(0,6);
-  $("#fav").innerHTML=top.map(sp=>`<button data-act="open-sp" data-sp="${esc(sp)}">${esc(sp)}</button>`).join("");
-  $("#fav-wrap").hidden=!!$("#q").value.trim();
+  $("#fav").innerHTML=top.map(sp=>`<button data-act="open-sp" data-sp="${esc(sp)}">${ico(catOf(sp))}${esc(sp)}</button>`).join("");
+  $("#fav-wrap").hidden=!!$("#q").value.trim()||!!curCat;
 }
 function specRow(it){
-  return `<button class="spec" data-act="pick" data-sp="${esc(it.sp)}" data-qc="${esc(it.qc)}"><span class="q">${esc(it.qc)}${it.changed?'<span class="tag">giá mới</span>':""}${it.extra?'<span class="tag">mới</span>':""}</span><span class="p num">nhập ${fmtK(it.gn)}<br><b>${fmtK(it.gb)}</b></span><span class="plus" aria-hidden="true">+</span></button>`;
+  return `<button class="spec" data-act="pick" data-sp="${esc(it.sp)}" data-qc="${esc(it.qc)}">${pimg(it.sp,it.qc)?`<img class="spi" src="${esc(pimg(it.sp,it.qc))}" alt="" loading="lazy">`:""}<span class="q">${esc(it.qc)}${it.changed?'<span class="tag">giá mới</span>':""}</span><span class="p num">nhập ${fmtK(it.gn)}<br><b>${fmtK(it.gb)}</b></span><span class="plus" aria-hidden="true">+</span></button>`;
 }
 function renderPlist(){
-  const q=norm($("#q").value.trim());let html="";
-  for(const [sp,list] of groups()){
-    let specs=list,open=openSp===sp;
-    if(q){const spHit=norm(sp).includes(q);specs=spHit?list:list.filter(it=>norm(it.qc).includes(q)||norm(sp+" "+it.qc).includes(q));if(!specs.length)continue;open=open||!spHit||specs.length<=4}
-    html+=`<div class="prod${open?" open":""}"><button data-act="toggle-sp" data-sp="${esc(sp)}" aria-expanded="${open}"><span class="n">${esc(sp)}</span><span class="c">${list.length} quy cách ${open?"▴":"▾"}</span></button>${open?`<div>${specs.map(specRow).join("")}</div>`:""}</div>`;
-  }
-  $("#plist").innerHTML=html||`<div class="empty">Không tìm thấy “${esc($("#q").value)}”. Thêm sản phẩm mới ở tab Xuất &amp; giá.</div>`;
+  const q=norm($("#q").value.trim());
+  const build=cat=>{
+    let html="",n=0;const one=!!cat&&!q&&(catCounts().get(cat)||0)===1;
+    for(const [sp,list] of groups()){
+      if(cat&&catOf(sp)!==cat)continue;
+      let specs=list,open=openSp===sp||one;
+      if(q){const spHit=norm(sp).includes(q);specs=spHit?list:list.filter(it=>norm(it.qc).includes(q)||norm(sp+" "+it.qc).includes(q));if(!specs.length)continue;open=open||!spHit||specs.length<=4}
+      n++;
+      html+=`<div class="prod${open?" open":""}"><button data-act="toggle-sp" data-sp="${esc(sp)}" aria-expanded="${open}"><span class="n"><span class="pi">${ico(catOf(sp))}</span><span>${esc(sp)}</span></span><span class="c">${list.length} quy cách ${open?"▴":"▾"}</span></button>${open?`<div class="specs">${specs.map(specRow).join("")}</div>`:""}</div>`;
+    }
+    return {html,n};
+  };
+  let r=build(curCat),note="";
+  if(q&&curCat&&!r.n){r=build(null);if(r.n)note=`<div class="small muted" style="padding:10px 14px">Không có trong nhóm ${esc(CATLABEL.get(curCat))} – đang hiện kết quả ở mọi nhóm.</div>`}
+  $("#plist").innerHTML=r.n?note+r.html:q?`<div class="empty">Không tìm thấy “${esc($("#q").value)}”. Thêm sản phẩm mới ở mục Xuất & giá.</div>`:`<div class="empty">Nhóm này chưa có sản phẩm.</div>`;
 }
 
 /* ---------- sheet: add / edit a sale ---------- */
@@ -155,24 +250,25 @@ function openSheet(opts){
   $("#f-date").value=opts.date;
   if(opts.mode==="edit"){
     const s=(days[opts.date].sales||[]).find(x=>x.id===opts.id);
-    $("#f-sl").value=s.sl;$("#f-gb").value=s.gbtt!=null?s.gbtt:s.gb;$("#f-gt").value=s.gt||"";$("#f-note").value=s.note||"";
+    $("#f-sl").value=s.sl;$("#f-gb").value=s.gbtt!=null?s.gbtt:s.gb;$("#f-gt").value=s.gt||"";$("#f-note").value=s.note||"";setKh(s.kh||"");
     $("#f-save").textContent="Lưu thay đổi";$("#f-del").hidden=false;
   }else{
-    const it=findItem(sp,opts.qc);const p=it?priceAt(it,opts.date):{gb:0};
-    $("#f-sl").value=1;$("#f-gb").value=p.gb;$("#f-gt").value="";$("#f-note").value="";
+    const it=findItem(sp,opts.qc);const p=priceAt(it,opts.date);
+    $("#f-sl").value=1;$("#f-gb").value=p.gb;$("#f-gt").value="";$("#f-note").value="";setKh("moi");
     $("#f-save").textContent="Thêm vào ngày";$("#f-del").hidden=true;
   }
-  $("#f-del").classList.remove("armed");$("#f-del").textContent="Xóa";$("#f-err").textContent="";
-  $("#sheet").hidden=false;document.body.style.overflow="hidden";updatePreview();
+  $("#f-del").textContent="Xóa món này";$("#f-err").textContent="";
+  $("#sheet").hidden=false;updatePreview();
 }
-function closeSheet(){$("#sheet").hidden=true;document.body.style.overflow="";edit=null}
+function closeSheet(){$("#sheet").hidden=true;edit=null}
 function sheetBase(){
+  // catalog prices to use for this sale (kept from the original entry when editing the same spec)
   const qc=$("#f-qc").value,date=$("#f-date").value||curDate;
   if(edit.mode==="edit"){const s=(days[edit.date].sales||[]).find(x=>x.id===edit.id);if(s&&s.qc===qc&&edit.date===date)return {gn:s.gn,gb:s.gb}}
   const it=findItem(edit.sp,qc);return it?priceAt(it,date):{gn:0,gb:0};
 }
 function updatePreview(){
-  if(!edit)return;const b=sheetBase();
+  if(!edit)return;setShImg();const b=sheetBase();
   const sl=N($("#f-sl").value),gb=$("#f-gb").value===""?b.gb:N($("#f-gb").value),gt=N($("#f-gt").value);
   const dt=sl*gb,von=sl*b.gn,lai=dt-gt-von;
   $("#sh-sub").textContent=`Giá nhập ${fmtK(b.gn)} · giá bảng ${fmtK(b.gb)} (nghìn đ)`;
@@ -186,24 +282,63 @@ function saveSheet(){
   if(gbIn!==""&&N(gbIn)<0){$("#f-err").textContent="Giá bán không được âm.";return}
   if(gt<0){$("#f-err").textContent="Giảm trừ không được âm.";return}
   const b=sheetBase();const gb=gbIn===""?b.gb:N(gbIn);
-  const sale={id:edit.mode==="edit"?edit.id:uid(),sp:edit.sp,qc,sl,gn:b.gn,gb:b.gb,gbtt:gb!==b.gb?gb:null,gt,note:$("#f-note").value.trim(),t:Date.now()};
+  const sale={id:edit.mode==="edit"?edit.id:uid(),sp:edit.sp,qc,sl,gn:b.gn,gb:b.gb,gbtt:gb!==b.gb?gb:null,gt,note:$("#f-note").value.trim(),kh:curKh||null,t:Date.now()};
   const touched=new Set([date]);
-  if(edit.mode==="edit"){const old=days[edit.date];old.sales=old.sales.filter(x=>x.id!==edit.id);touched.add(edit.date)}
-  if(!days[date])days[date]={sales:[],note:""};
-  days[date].sales=[...days[date].sales,sale];
-  for(const d of touched)persistDay(d);
+  if(edit.mode==="edit"){const old=days[edit.date];old.sales=old.sales.filter(x=>x.id!==edit.id);old.updatedAt=Date.now();touched.add(edit.date)}
+  if(!days[date])days[date]={sales:[],note:"",updatedAt:0};
+  days[date].sales=[...days[date].sales,sale];days[date].updatedAt=Date.now();
+  for(const d of touched)persist(d);
   const msg=(edit.mode==="edit"?"Đã lưu: ":"Đã thêm: ")+edit.sp+" ×"+fmtN(sl);
-  closeSheet();haptic();toast(msg);renderAll();
+  closeSheet();toast(msg);renderAll();
 }
-function deleteSale(){
-  const btn=$("#f-del");
-  if(!btn.classList.contains("armed")){btn.classList.add("armed");btn.textContent="Chạm lần nữa để xóa";return}
-  const d=days[edit.date];d.sales=d.sales.filter(x=>x.id!==edit.id);persistDay(edit.date);
-  closeSheet();toast("Đã xóa 1 món");renderAll();
+function deleteSale(){const date=edit.date,id=edit.id;closeSheet();askDelete(date,id)}
+
+/* ---------- xóa món: mật khẩu 123456, mở khóa 30 phút ---------- */
+const DEL_PASS="123456",UNLOCK_MS=30*60*1000;
+let unlockUntil=0;try{unlockUntil=Number(localStorage.getItem("sbh.unlockUntil"))||0}catch(e){}
+const unlocked=()=>Date.now()<unlockUntil;
+let pinTarget=null,lastDeleted=null,lockTimer=null;
+function askDelete(date,id){
+  if(unlocked()){removeSale(date,id);return}
+  pinTarget={date,id};
+  const s=((days[date]||{}).sales||[]).find(x=>x.id===id);
+  $("#pin-title").textContent=s?`Xóa ${s.sp} – ${s.qc}?`:"Nhập mật khẩu để xóa";
+  $("#pin-in").value="";$("#pin-err").textContent="";
+  $("#pin").hidden=false;setTimeout(()=>$("#pin-in").focus(),50);
+}
+function closePin(){$("#pin").hidden=true;pinTarget=null}
+function confirmPin(){
+  if($("#pin-in").value.replace(/\D/g,"")!==DEL_PASS){$("#pin-err").textContent="Sai mật khẩu, thử lại.";$("#pin-in").value="";$("#pin-in").focus();return}
+  unlockUntil=Date.now()+UNLOCK_MS;try{localStorage.setItem("sbh.unlockUntil",String(unlockUntil))}catch(e){}
+  const t=pinTarget;closePin();if(t)removeSale(t.date,t.id);
+}
+function lockNow(){unlockUntil=0;try{localStorage.removeItem("sbh.unlockUntil")}catch(e){}renderLock(true);toast("Đã khóa xóa")}
+function removeSale(date,id){
+  let d=days[date],idx=d?d.sales.findIndex(x=>x.id===id):-1;
+  if(idx<0){for(const k of Object.keys(days)){const j=(days[k].sales||[]).findIndex(x=>x.id===id);if(j>=0){date=k;d=days[k];idx=j;break}}}
+  if(idx<0){toast("Không tìm thấy món này – đóng app mở lại rồi thử xóa lần nữa");renderAll();return}
+  const _old=N(d.updatedAt);
+  const [s]=d.sales.splice(idx,1);d.sales=[...d.sales];d.updatedAt=Math.max(Date.now(),_old+1);persist(date);renderAll();
+  const t=$("#toast");t.innerHTML=`<span class="undo"><span>Đã xóa ${esc(s.sp)} ×${fmtN(s.sl)}</span><button data-act="undo-del">Hoàn tác</button></span>`;
+  lastDeleted={date,sale:s,idx};t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>{t.hidden=true;lastDeleted=null},5000);
+}
+function undoDelete(){
+  const u=lastDeleted;if(!u)return;lastDeleted=null;
+  if(!days[u.date])days[u.date]={sales:[],note:"",updatedAt:0};
+  const arr=[...days[u.date].sales];arr.splice(Math.min(u.idx,arr.length),0,u.sale);days[u.date].sales=arr;days[u.date].updatedAt=Date.now();persist(u.date);
+  toast("Đã khôi phục món vừa xóa");renderAll();
+}
+function renderLock(show){
+  const el=$("#lockline");if(!el)return;clearTimeout(lockTimer);
+  if(!show){el.hidden=true;return}
+  el.hidden=false;
+  if(unlocked()){const m=Math.ceil((unlockUntil-Date.now())/60000);
+    el.innerHTML=`<span>🔓 Đang mở khóa xóa · còn ${m} phút</span><button data-act="lock-now">Khóa ngay</button>`;
+    lockTimer=setTimeout(()=>renderLock(true),Math.min(60000,unlockUntil-Date.now()+50));}
+  else el.innerHTML=`<span>🔒 Chạm biểu tượng thùng rác để xóa món nhập nhầm (cần mật khẩu)</span>`;
 }
 
 /* ---------- TỔNG KẾT NGÀY ---------- */
-let noteTimer=null,noteDirty=false,noteDate=null;
 function renderNgay(){
   $("#ngay-date").textContent=viDate(curDate);$("#ngay-date-in").value=curDate;
   const list=(days[curDate]||{}).sales||[];const r=sumSales(list);
@@ -218,27 +353,29 @@ function renderNgay(){
   $("#mtd").innerHTML=`<div><div class="l">SL tháng này</div><div class="v num">${fmtN(m.sl)} cái</div></div><div><div class="l">Doanh thu tháng</div><div class="v num">${vndShort(m.dt)}</div></div><div><div class="l">Lãi gộp tháng</div><div class="v num">${vndShort(m.lai)}</div></div>`;
   const ta=$("#day-note");if(noteDate!==curDate||!noteDirty){ta.value=(days[curDate]||{}).note||"";noteDate=curDate;noteDirty=false;$("#note-st").textContent=""}
   $("#sales-h").textContent=list.length?`Đã bán (${list.length})`:"Đã bán";
-  $("#sales").innerHTML=list.length?`<div class="sales">${list.slice().reverse().map(s=>{const c=calc(s);return `<button class="sale" data-act="edit-sale" data-id="${esc(s.id)}"><span class="main"><span class="t">${esc(s.sp)}</span><span class="s">${esc(s.qc)} · ${fmtN(s.sl)} cái × ${fmtK(c.price)}${s.gbtt!=null?' <span class="tag">giá khác</span>':""}</span><span class="s">vốn ${vnd(c.von)}${c.gt?" · giảm "+vnd(c.gt):""}${s.note?" · "+esc(s.note):""}</span></span><span class="amt num"><b>${vnd(c.dt)}</b><span class="small" style="color:${c.lai<0?"var(--bad)":"var(--good)"}">lãi ${vnd(c.lai)}</span></span></button>`}).join("")}</div>`
-    :`<div class="empty">Chưa có món nào ngày này.<br><a href="#ban" style="color:var(--accent);font-weight:600">Chạm Bán hàng để thêm</a></div>`;
+  renderLock(list.length>0);
+  renderVon(list);
+  $("#sales").innerHTML=list.length?list.slice().reverse().map(s=>{const c=calc(s);return `<div class="sale"><button class="sale-main" data-act="edit-sale" data-id="${esc(s.id)}"><div class="main"><div class="t">${esc(s.sp)}</div><div class="s">${esc(s.qc)} · ${fmtN(s.sl)} cái × ${fmtK(c.price)}${s.gbtt!=null?' <span class="tag">giá khác</span>':""}${s.kh==="cu"?' <span class="tag">Khách cũ</span>':s.kh==="moi"?' <span class="tag kh-moi">Khách mới</span>':""}</div><div class="s">vốn ${vnd(c.von)}${c.gt?" · giảm "+vnd(c.gt):""}${s.note?" · "+esc(s.note):""}</div></div><div class="amt num"><b>${vnd(c.dt)}</b><span class="small" style="color:${c.lai<0?"var(--bad)":"var(--good)"}">lãi ${vnd(c.lai)}</span></div></button><button class="sale-del" data-act="del-sale" data-id="${esc(s.id)}" aria-label="Xóa ${esc(s.sp)} ${esc(s.qc)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`}).join("")
+    :`<div class="empty">Chưa có món nào ngày này.<br><a href="#ban">Bấm Bán hàng để thêm</a></div>`;
 }
+let noteTimer=null,noteDirty=false,noteDate=null;
 function saveNote(){
   clearTimeout(noteTimer);noteTimer=null;
   if(!noteDirty||!noteDate)return;
   noteDirty=false;
   const v=$("#day-note").value,dt=noteDate;const d=days[dt];
   if((d?d.note||"":"")===v)return;
-  if(!days[dt])days[dt]={sales:[],note:""};
-  days[dt].note=v;persistDay(dt);$("#note-st").textContent="Đã lưu";
+  if(!days[dt])days[dt]={sales:[],note:"",updatedAt:0};
+  days[dt].note=v;days[dt].updatedAt=Date.now();persist(dt);$("#note-st").textContent="Đã lưu ghi chú";
 }
 
 /* ---------- THỐNG KÊ ---------- */
-const val=r=>metric==="sl"?r.sl:metric==="dt"?r.dt:r.lai;
+const val=(r)=>metric==="sl"?r.sl:metric==="dt"?r.dt:r.lai;
 const fmtMetric=v=>metric==="sl"?fmtN(v):vndShort(v);
-const mName=()=>metric==="sl"?"Số lượng":metric==="dt"?"Doanh thu":"Lãi gộp";
-function monthAgg(y){const out=[];for(let m=1;m<=12;m++)out.push(sumSales(salesBetween(y+"-"+pad(m)+"-01",y+"-"+pad(m)+"-31")));return out}
+function monthAgg(y){const out=[];for(let m=1;m<=12;m++){const f=y+"-"+pad(m)+"-01",t=y+"-"+pad(m)+"-31";out.push(sumSales(salesBetween(f,t)))}return out}
 function cutoffMonth(y){const t=today();return y===+t.slice(0,4)?+t.slice(5,7):12}
 function barChart(cur,prev,sel,clickable){
-  const W=340,H=170,L=34,B=20,T=14,R=4,cw=(W-L-R)/12;
+  const W=340,H=170,L=30,B=20,T=14,R=4,cw=(W-L-R)/12;
   const max=Math.max(1,...cur,...prev);
   const nice=(()=>{const p=Math.pow(10,Math.floor(Math.log10(max)));for(const k of [1,2,2.5,5,10])if(k*p>=max)return k*p;return 10*p})();
   const y=v=>T+(H-T-B)*(1-v/nice);
@@ -254,232 +391,414 @@ function barChart(cur,prev,sel,clickable){
   }
   return s+"</svg>";
 }
-function renderThongKe(){
+/* ---------- DASHBOARD ---------- */
+const DPAL=["#8E1B2C","#B8324A","#D9627A","#EFA0AE","#6E4A50","#A9878C","#D6C1C4","#F2D4D9"];
+const IC={money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>',
+  rec:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  box:'<path d="M3 7.5l9-4.5 9 4.5-9 4.5z"/><path d="M3 7.5v9l9 4.5 9-4.5v-9"/><path d="M12 12v9"/>',
+  tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>'};
+/* khách cũ / mới */
+let curKh="moi";
+function setKh(v){curKh=v;for(const b of document.querySelectorAll("#f-kh button"))b.setAttribute("aria-pressed",String(b.dataset.kh===v))}
+function khStat(list){const r={cu:{n:0,dt:0,sl:0},moi:{n:0,dt:0,sl:0},na:{n:0,dt:0,sl:0}};for(const s of list){const o=r[s.kh==="cu"?"cu":s.kh==="moi"?"moi":"na"];o.n++;o.dt+=calc(s).dt;o.sl+=N(s.sl)}return r}
+const pc1=(a,b)=>b?(Math.round(a/b*1000)/10).toLocaleString("vi-VN")+"%":"–";
+function khLine(k){const t=k.cu.n+k.moi.n;return t?`Khách cũ ${pc1(k.cu.n,t)} · mới ${pc1(k.moi.n,t)}${k.na.n?` · ${k.na.n} lượt chưa ghi`:""}`:(k.na.n?`${k.na.n} lượt chưa ghi khách cũ/mới`:"")}
+function khPanel(list){
+  const k=khStat(list),tn=k.cu.n+k.moi.n+k.na.n;if(!tn)return "";
+  const bar=(f)=>{const t=f(k.cu)+f(k.moi)+f(k.na)||1;return `<div class="kbar"><span style="width:${f(k.cu)/t*100}%;background:var(--dred)" title="Khách cũ"></span><span style="width:${f(k.moi)/t*100}%;background:var(--dpink)" title="Khách mới"></span><span style="width:${f(k.na)/t*100}%;background:var(--dline)" title="Chưa ghi"></span></div>`};
+  const tk=k.cu.n+k.moi.n,td=k.cu.dt+k.moi.dt;
+  return `<div class="krow"><span>Theo lượt bán</span><span><b>${pc1(k.cu.n,tk)}</b> cũ · <b>${pc1(k.moi.n,tk)}</b> mới</span></div>${bar(o=>o.n)}
+    <div class="krow"><span>Theo doanh thu</span><span><b>${pc1(k.cu.dt,td)}</b> cũ · <b>${pc1(k.moi.dt,td)}</b> mới</span></div>${bar(o=>o.dt)}
+    <div class="dleg"><span><i style="background:var(--dred)"></i>Khách cũ: ${fmtN(k.cu.n)} lượt · ${esc(vndShort(k.cu.dt))}</span><span><i style="background:var(--dpink)"></i>Khách mới: ${fmtN(k.moi.n)} lượt · ${esc(vndShort(k.moi.dt))}</span>${k.na.n?`<span><i style="background:var(--dline)"></i>Chưa ghi: ${fmtN(k.na.n)} lượt (bán trước khi có mục này)</span>`:""}</div>`;
+}
+/* đoạn tổng kết tiền vốn theo ngày */
+const kfmt=v=>(Math.round(N(v)*100)/100).toLocaleString("vi-VN")+"k";
+function vonText(list,prev){
+  if(!list.length)return {text:"",tot:0};
+  const parts=list.map(s=>{const q=N(s.sl),g=N(s.gn),nm=(s.sp+" "+s.qc).replace(/\s+/g," ").trim();return `${fmtN(q)} ${nm} (${q>1?fmtN(q)+"*":""}${kfmt(g)})`});
+  const tot=list.reduce((a,s)=>a+N(s.sl)*N(s.gn),0),dd=curDate.slice(8)+"/"+curDate.slice(5,7);
+  let t="+ Ngày nay: "+parts.join("+ ")+"= "+kfmt(tot);
+  if(prev>0)t+=" +"+kfmt(prev)+"= "+kfmt(tot+prev);
+  return {text:t+" ("+dd+")",tot};
+}
+function renderVon(list){
+  const card=$("#von-card");if(!card)return;
+  const prev=N($("#von-prev").value),r=vonText(list,prev);
+  $("#von-text").value=r.text||"Chưa có món nào bán trong ngày này.";$("#von-text").hidden=true;
+  if(r.text){const fin=kfmt(prev>0?r.tot+prev:r.tot),i=r.text.lastIndexOf(fin);
+    $("#von-view").innerHTML=i<0?esc(r.text):esc(r.text.slice(0,i))+`<b class="vtot">${esc(fin)}</b>`+esc(r.text.slice(i+fin.length));}
+  else $("#von-view").innerHTML=`<span class="muted">Chưa có món nào bán trong ngày này.</span>`;
+  $("#von-sum").innerHTML=r.text?`Tiền vốn ngày: <span class="vtot num">${esc(kfmt(r.tot))}</span>${prev>0?` · cộng dồn: <span class="vtot num">${esc(kfmt(r.tot+prev))}</span>`:""}`:"";
+}
+async function copyVon(){
+  const t=$("#von-text").value;if(!t||t.startsWith("Chưa có"))return toast("Chưa có món nào để sao chép");
+  try{await navigator.clipboard.writeText(t);toast("Đã sao chép – dán vào Zalo/tin nhắn")}
+  catch(e){const el=$("#von-text");el.hidden=false;el.focus();el.select();toast("Bấm giữ vào ô chữ → Sao chép")}
+}
+let dashP=(()=>{const p=lsGet("sbh.dashP");return ["month","prev","year","all"].includes(p)?p:"month"})();
+function niceMax(v){const st=Math.max(1,v)/4,p=10**Math.floor(Math.log10(st));for(const k of [1,2,2.5,5,10])if(k*p>=st)return k*p*4;return 40*p}
+function axisK(v){const x=N(v)*1000;if(x>=1e9)return (Math.round(x/1e8)/10).toLocaleString("vi-VN")+"tỷ";if(x>=1e6)return (Math.round(x/1e5)/10).toLocaleString("vi-VN")+"tr";if(x>=1e3)return Math.round(x/1e3)+"k";return "0"}
+function dashRange(p){
+  const t=today(),y=+t.slice(0,4),m=+t.slice(5,7);
+  if(p==="month"){const d=+t.slice(8),pl=new Date(y,m-1,0).getDate();return {f:t.slice(0,8)+"01",t,lab:"Tháng "+m+"/"+y+" (đến hôm nay)",pf:ds(new Date(y,m-2,1)),pt:ds(new Date(y,m-2,Math.min(d,pl))),plab:"cùng kỳ T"+(m===1?12:m-1),gran:"day"}}
+  if(p==="prev"){const f=ds(new Date(y,m-2,1)),to=ds(new Date(y,m-1,0));return {f,t:to,lab:"Tháng "+(+f.slice(5,7))+"/"+f.slice(0,4),pf:ds(new Date(y,m-3,1)),pt:ds(new Date(y,m-2,0)),plab:"tháng trước đó",gran:"day"}}
+  if(p==="year")return {f:y+"-01-01",t,lab:"Năm "+y+" (đến "+t.slice(8)+"/"+t.slice(5,7)+")",pf:(y-1)+"-01-01",pt:(y-1)+t.slice(4),plab:"cùng kỳ "+(y-1),gran:"month"};
+  const ks=Object.keys(days).filter(d=>(days[d].sales||[]).length).sort();
+  return {f:ks[0]||t,t:ks.length&&ks[ks.length-1]>t?ks[ks.length-1]:t,lab:"Toàn bộ dữ liệu",pf:null,plab:"",gran:"month"};
+}
+function dashSeries(r,list){
+  if(r.gran==="day"){const y=+r.f.slice(0,4),m=+r.f.slice(5,7),n=new Date(y,m,0).getDate();
+    const last=r.t.slice(0,7)===r.f.slice(0,7)?+r.t.slice(8):n;
+    const out=Array.from({length:n},(_,i)=>({lab:String(i+1),dt:0,lai:0,n:0,fut:i+1>last}));
+    for(const s of list){const o=out[+s.date.slice(8)-1];if(!o)continue;const c=calc(s);o.dt+=c.dt;o.lai+=c.lai;o.n++}return out}
+  const out=[];let y=+r.f.slice(0,4),m=dashP==="year"?1:+r.f.slice(5,7);const ey=+r.t.slice(0,4),em=+r.t.slice(5,7);
+  while(y<ey||(y===ey&&m<=em)){out.push({k:y+"-"+pad(m),lab:"T"+m+(dashP==="all"&&r.f.slice(0,4)!==r.t.slice(0,4)?"/"+String(y).slice(2):""),dt:0,lai:0,n:0});m++;if(m>12){m=1;y++}}
+  const idx=new Map(out.map((o,i)=>[o.k,i]));
+  for(const s of list){const i=idx.get(s.date.slice(0,7));if(i==null)continue;const c=calc(s);out[i].dt+=c.dt;out[i].lai+=c.lai;out[i].n++}
+  return out.slice(-24);
+}
+function svgAxes(W,H,L,R,T,B,max,fmt){const y=v=>T+(H-T-B)*(1-Math.max(0,v)/max);let s="";
+  for(let i=0;i<=4;i++){const v=max*i/4;s+=`<line class="g" x1="${L}" x2="${W-R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${L-4}" y="${(y(v)+3).toFixed(1)}" text-anchor="end">${esc(fmt(v))}</text>`}return {s,y}}
+function svgCombo(se){
+  const W=340,H=190,L=40,R=6,T=10,B=20,n=se.length,cw=(W-L-R)/n,step=Math.ceil(n/12);
+  const max=niceMax(Math.max(...se.map(o=>Math.max(o.dt,o.lai))));const a=svgAxes(W,H,L,R,T,B,max,axisK);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Doanh thu và lãi gộp theo thời gian">`+a.s;
+  se.forEach((o,i)=>{const x=L+i*cw,bw=Math.max(2,cw*.62);
+    if(o.dt>0)s+=`<rect class="b1" x="${(x+(cw-bw)/2).toFixed(1)}" y="${a.y(o.dt).toFixed(1)}" width="${bw.toFixed(1)}" height="${(a.y(0)-a.y(o.dt)).toFixed(1)}" rx="1.5"><title>${esc(o.lab)}: ${esc(vnd(o.dt))} · lãi ${esc(vnd(o.lai))}</title></rect>`;
+    if(i%step===0)s+=`<text x="${(x+cw/2).toFixed(1)}" y="${H-6}" text-anchor="middle">${esc(o.lab)}</text>`});
+  s+=`<polyline class="l2" points="${se.map((o,i)=>o.fut?"":(L+i*cw+cw/2).toFixed(1)+","+a.y(o.lai).toFixed(1)).filter(Boolean).join(" ")}"/>`;
+  return s+"</svg>";
+}
+function svgLine(se){
+  const W=340,H=170,L=30,R=8,T=12,B=20,n=se.length,cw=(W-L-R)/Math.max(1,n-1),step=Math.ceil(n/12);
+  const mx=Math.max(...se.map(o=>o.n));const max=mx<=40?Math.max(4,Math.ceil(mx/4)*4):niceMax(mx);const a=svgAxes(W,H,L,R,T,B,max,v=>String(Math.round(v)));
+  const px=i=>L+(n>1?i*cw:(W-L-R)/2);const cnt=se.filter(o=>!o.fut).length||1;const pts=se.slice(0,cnt).map((o,i)=>px(i).toFixed(1)+","+a.y(o.n).toFixed(1));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Số lượt bán theo thời gian">`+a.s;
+  s+=`<polygon class="ar" points="${px(0).toFixed(1)},${a.y(0).toFixed(1)} ${pts.join(" ")} ${px(cnt-1).toFixed(1)},${a.y(0).toFixed(1)}"/><polyline class="l2" style="stroke:var(--dred)" points="${pts.join(" ")}"/>`;
+  se.forEach((o,i)=>{if(o.n>0)s+=`<circle class="dot" cx="${px(i).toFixed(1)}" cy="${a.y(o.n).toFixed(1)}" r="${n>16?2.2:3}"><title>${esc(o.lab)}: ${o.n} lượt</title></circle>`;
+    if(i%step===0)s+=`<text x="${px(i).toFixed(1)}" y="${H-6}" text-anchor="middle">${esc(o.lab)}</text>`});
+  return s+"</svg>";
+}
+function svgDonut(parts,total){
+  const r=50,C=2*Math.PI*r;let acc=0,arcs="";
+  for(const p of parts){const len=p.dt/total*C;arcs+=`<circle cx="66" cy="66" r="${r}" fill="none" stroke="${p.c}" stroke-width="22" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-acc).toFixed(2)}" transform="rotate(-90 66 66)"><title>${esc(p.l)}: ${esc(vnd(p.dt))}</title></circle>`;acc+=len}
+  return `<div class="donut"><svg viewBox="0 0 132 132" role="img" aria-label="Cơ cấu doanh thu theo nhóm">${arcs}<text class="ctr1" x="66" y="62" text-anchor="middle">Tổng</text><text class="ctr2" x="66" y="78" text-anchor="middle">${esc(vndShort(total))}</text></svg>
+    <ul>${parts.map(p=>`<li><span><i style="background:${p.c}"></i>${esc(p.l)}</span><b class="num">${(Math.round(p.dt/total*1000)/10).toLocaleString("vi-VN")}%</b></li>`).join("")}</ul></div>`;
+}
+function svgCats(cats){
+  const W=340,H=190,L=40,R=4,T=10,B=20,n=cats.length,cw=(W-L-R)/n;
+  const max=niceMax(Math.max(...cats.map(c=>Math.max(c.dt,c.lai))));const a=svgAxes(W,H,L,R,T,B,max,axisK);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Doanh thu và lãi theo nhóm">`+a.s;
+  cats.forEach((c,i)=>{const x=L+i*cw,bw=cw*.32;
+    if(c.dt>0)s+=`<rect class="b1" x="${(x+cw*.16).toFixed(1)}" y="${a.y(c.dt).toFixed(1)}" width="${bw.toFixed(1)}" height="${(a.y(0)-a.y(c.dt)).toFixed(1)}" rx="1.5"><title>${esc(c.l)}: doanh thu ${esc(vnd(c.dt))}</title></rect>`;
+    if(c.lai>0)s+=`<rect class="b2" x="${(x+cw*.16+bw).toFixed(1)}" y="${a.y(c.lai).toFixed(1)}" width="${bw.toFixed(1)}" height="${(a.y(0)-a.y(c.lai)).toFixed(1)}" rx="1.5"><title>${esc(c.l)}: lãi ${esc(vnd(c.lai))}</title></rect>`;
+    s+=`<text x="${(x+cw/2).toFixed(1)}" y="${H-6}" text-anchor="middle">${esc(c.l)}</text>`});
+  return s+"</svg>";
+}
+function renderDash(){
+  for(const b of document.querySelectorAll('[data-act="dper"]'))b.setAttribute("aria-pressed",String(b.dataset.p===dashP));
+  const r=dashRange(dashP),list=salesBetween(r.f,r.t),tot=sumSales(list),prev=r.pf?sumSales(salesBetween(r.pf,r.pt)):null;
+  $("#d-sub").textContent=r.lab+" · "+fmtN(tot.n)+" lượt bán";
+  const ch=(a,b)=>{if(!prev)return "";if(!b)return a?"Mới so với "+esc(r.plab):"Chưa bán – "+esc(r.plab)+" cũng không";const p=a/b-1;return `<span class="${p>=0?"up":"down"}">${pct(p)}</span> so với ${esc(r.plab)}`};
+  const aov=tot.n?tot.dt/tot.n:0,paov=prev&&prev.n?prev.dt/prev.n:0;
+  const K=[["Doanh thu",vndShort(tot.dt),ch(tot.dt,prev&&prev.dt),IC.money],["Lượt bán",fmtN(tot.n),ch(tot.n,prev&&prev.n),IC.rec],
+    ["Số lượng bán",fmtN(tot.sl)+" cái",ch(tot.sl,prev&&prev.sl),IC.box],["Giá trị TB / lượt",vndShort(aov),ch(aov,paov),IC.tag]];
+  $("#d-kpi").innerHTML=K.map(([l,v,s,ic])=>`<div class="dkc"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24">${ic}</svg></span><span class="l">${l}</span><span class="v num">${esc(v)}</span><span class="s">${s||"&nbsp;"}</span></div>`).join("");
+  const empty=`<div class="dempty">Chưa có số liệu trong kỳ này.</div>`,unit=r.gran==="day"?"ngày":"tháng";
+  $("#d-t1").textContent="Doanh thu & lãi theo "+unit;$("#d-t2").textContent="Lượt bán theo "+unit;
+  const se=list.length?dashSeries(r,list):[];
+  $("#d-c1").innerHTML=se.length?svgCombo(se):empty;$("#d-c2").innerHTML=se.length?svgLine(se):empty;
+  const cats=CATS.map(([k,l],i)=>({k,l,dt:0,lai:0,c:DPAL[i]})),ci=new Map(cats.map(c=>[c.k,c])),bySp=new Map();
+  for(const s of list){const c=calc(s),g=ci.get(catOf(s.sp));g.dt+=c.dt;g.lai+=c.lai;
+    const p=bySp.get(s.sp)||{sp:s.sp,dt:0,lai:0,sl:0,cu:0,moi:0};p.dt+=c.dt;p.lai+=c.lai;p.sl+=N(s.sl);if(s.kh==="cu")p.cu++;else if(s.kh==="moi")p.moi++;bySp.set(s.sp,p)}
+  $("#d-c7").innerHTML=khPanel(list)||empty;
+  const pos=cats.filter(c=>c.dt>0),pt=pos.reduce((a,c)=>a+c.dt,0);
+  $("#d-c3").innerHTML=pt>0?svgDonut(pos,pt):empty;
+  const all=[...bySp.values()],tq=all.slice().sort((a,b)=>b.sl-a.sl).slice(0,5),mq=tq.length?Math.max(1,tq[0].sl):1;
+  $("#d-c4").innerHTML=tq.length?`<div class="hb">${tq.map(p=>`<div class="r"><span class="n">${esc(p.sp)}</span><b class="num">${fmtN(p.sl)} cái</b>${p.cu+p.moi?`<span class="khs">Khách cũ ${pc1(p.cu,p.cu+p.moi)} · mới ${pc1(p.moi,p.cu+p.moi)}</span>`:""}<div class="tr"><span style="width:${Math.max(3,p.sl/mq*100)}%"></span></div></div>`).join("")}</div>`:empty;
+  $("#d-c5").innerHTML=pt>0?svgCats(cats):empty;
+  const td=all.slice().sort((a,b)=>b.dt-a.dt).slice(0,5);
+  $("#d-c6").innerHTML=td.length?`<table class="dtb num"><thead><tr><th>Sản phẩm</th><th>Doanh thu</th><th>Lãi</th><th>Khách cũ</th></tr></thead><tbody>${td.map(p=>`<tr><td>${esc(p.sp)}</td><td>${esc(vndShort(p.dt))}</td><td>${esc(vndShort(p.lai))}</td><td>${p.cu+p.moi?pc1(p.cu,p.cu+p.moi):"–"}</td></tr>`).join("")}</tbody></table>`:empty;
+  const days_=new Set(list.map(s=>s.date)).size,mg=tot.dt?tot.lai/tot.dt:null;
+  const S=[["Lãi gộp",vndShort(tot.lai)],["Biên lãi",mg==null?"–":(Math.round(mg*1000)/10).toLocaleString("vi-VN")+"%"],["Giảm trừ",vndShort(tot.gt)],
+    ["TB mỗi ngày có bán",days_?vndShort(tot.dt/days_):"–"],["Cập nhật",viDate(today()).replace(/^[^,]+, /,"")]];
+  $("#d-strip").innerHTML=S.map(([l,v])=>`<div><div class="l">${l}</div><div class="v num">${esc(v)}</div></div>`).join("");
+}
+function renderThongKe(){renderDash();
   $("#yr").textContent=year;$("#lg-y").textContent=year;$("#lg-p").textContent=year-1;
   for(const b of $("#metric").querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.m===metric));
   const cur=monthAgg(year),prev=monthAgg(year-1),cut=cutoffMonth(year);
   const tot=sumSales(salesBetween(year+"-01-01",year+"-12-31"));
   const prevYtd=prev.slice(0,cut).reduce((a,r)=>a+val(r),0);
   const ch=prevYtd>0?val(tot)/prevYtd-1:null;
-  $("#yr-kpis").innerHTML=`<div class="kpi hero"><div class="l">${mName()} năm ${year}</div><div class="v num">${metric==="sl"?fmtN(val(tot))+" cái":vnd(val(tot))}</div><div class="small">${ch==null?"Năm trước chưa có số liệu để so":"So với cùng kỳ năm trước (đến T"+cut+"): "+pct(ch)}</div></div>
+  $("#yr-kpis").innerHTML=`<div class="kpi hero"><div class="l">${metric==="sl"?"Số lượng bán":metric==="dt"?"Doanh thu":"Lãi gộp"} năm ${year}</div><div class="v num">${metric==="sl"?fmtN(val(tot))+" cái":vnd(val(tot))}</div><div class="small">${ch==null?"Năm trước chưa có số liệu để so":"So với cùng kỳ năm trước (đến T"+cut+"): "+pct(ch)}</div></div>
     <div class="kpi"><div class="l">Doanh thu</div><div class="v num">${vndShort(tot.dt)}</div></div><div class="kpi"><div class="l">Lãi gộp · biên</div><div class="v num">${vndShort(tot.lai)}</div><div class="small muted">${tot.dt?Math.round(tot.lai/tot.dt*1000)/10+"%":"–"}</div></div>`;
-  $("#chart-t").textContent=mName()+" theo tháng";
+  $("#chart-t").textContent=(metric==="sl"?"Số lượng":metric==="dt"?"Doanh thu":"Lãi gộp")+" theo tháng";
   $("#chart").innerHTML=barChart(cur.map(val),prev.map(val),selMonth,true);
   let rows=`<thead><tr><th>Tháng</th><th>SL</th><th>Doanh thu</th><th>Lãi gộp</th><th>± cùng kỳ</th></tr></thead><tbody>`;
   for(let m=1;m<=12;m++){const c=cur[m-1],p=prev[m-1];let cmp="";
-    if(m<=cut){if(p.sl>0)cmp=`<span class="${c.sl>=p.sl?"up":"down"}">${pct(c.sl/p.sl-1)}</span>`;else if(c.sl>0)cmp=`<span class="up">mới</span>`}
+    if(m<=cut){if(p.sl>0)cmp=`<span class="${c.sl>=p.sl?"up":"down"}">${pct(c.sl/p.sl-1)}</span>`;else if(c.sl>0)cmp=`<span class="up" title="Năm trước tháng này chưa bán">mới</span>`}
     rows+=`<tr${selMonth===m?' class="sel"':""}><td>T${m}</td><td>${c.sl?fmtN(c.sl):"-"}</td><td>${c.dt?vndShort(c.dt):"-"}</td><td>${c.lai?vndShort(c.lai):"-"}</td><td>${cmp}</td></tr>`}
   rows+=`<tr class="tot"><td>Cả năm</td><td>${fmtN(tot.sl)}</td><td>${vndShort(tot.dt)}</td><td>${vndShort(tot.lai)}</td><td>${ch==null?"":`<span class="${ch>=0?"up":"down"}">${pct(ch)}</span>`}</td></tr></tbody>`;
   $("#mtable").innerHTML=rows;
+  // top 10
   const f=selMonth?year+"-"+pad(selMonth)+"-01":year+"-01-01",t=selMonth?year+"-"+pad(selMonth)+"-31":year+"-12-31";
   const by=new Map();for(const s of salesBetween(f,t)){const c=calc(s);const r=by.get(s.sp)||{sl:0,dt:0,lai:0};r.sl+=N(s.sl);r.dt+=c.dt;r.lai+=c.lai;by.set(s.sp,r)}
   const top=[...by.entries()].sort((a,b)=>val(b[1])-val(a[1])).slice(0,10);const mx=top.length?Math.max(1,val(top[0][1])):1;
-  $("#top-h").textContent="Top 10 · "+(selMonth?"tháng "+selMonth+"/"+year:"cả năm "+year);
+  $("#top-h").textContent="Top 10 "+(metric==="sl"?"bán chạy":metric==="dt"?"theo doanh thu":"theo lãi gộp")+" · "+(selMonth?"tháng "+selMonth+"/"+year:"cả năm "+year);
   $("#top").innerHTML=top.length?top.map(([sp,r],i)=>`<div class="it"><span class="i">${i+1}</span><div class="nm"><div>${esc(sp)}</div><div class="bar"><span style="width:${Math.max(2,val(r)/mx*100)}%"></span></div></div><span class="q num">${metric==="sl"?fmtN(r.sl):vndShort(val(r))}</span></div>`).join(""):`<div class="muted small">Chưa có số liệu trong kỳ này.</div>`;
   renderProdStat();renderSlow();
 }
 function renderProdStat(){
-  const spSel=$("#ps-sp"),qcSel=$("#ps-qc");const names=[...groups().keys()];
-  if(spSel.options.length!==names.length){const keep=spSel.value;spSel.innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join("");if(names.includes(keep))spSel.value=keep}
+  const spSel=$("#ps-sp"),qcSel=$("#ps-qc");
+  const names=[...groups().keys()];
+  if(spSel.options.length!==names.length){const keep=spSel.value;spSel.innerHTML=CATS.map(([k,l])=>{const ns=names.filter(n=>catOf(n)===k);return ns.length?`<optgroup label="${esc(l)}">${ns.map(n=>`<option>${esc(n)}</option>`).join("")}</optgroup>`:""}).join("");if(names.includes(keep))spSel.value=keep}
   const sp=spSel.value;const specs=(groups().get(sp)||[]).map(it=>it.qc);
   const keepQ=qcSel.value;qcSel.innerHTML=`<option value="">Tất cả quy cách</option>`+specs.map(q=>`<option>${esc(q)}</option>`).join("");if(specs.includes(keepQ))qcSel.value=keepQ;
   const qc=qcSel.value;
-  const agg=y=>{const out=Array.from({length:12},()=>({sl:0,dt:0,lai:0}));for(const s of salesBetween(y+"-01-01",y+"-12-31")){if(s.sp!==sp||(qc&&s.qc!==qc))continue;const c=calc(s);const r=out[+s.date.slice(5,7)-1];r.sl+=N(s.sl);r.dt+=c.dt;r.lai+=c.lai}return out};
+  const agg=y=>{const out=Array(12).fill(0).map(()=>({sl:0,dt:0,lai:0,von:0,gt:0,n:0}));for(const s of salesBetween(y+"-01-01",y+"-12-31")){if(s.sp!==sp||(qc&&s.qc!==qc))continue;const c=calc(s);const r=out[+s.date.slice(5,7)-1];r.sl+=N(s.sl);r.dt+=c.dt;r.lai+=c.lai}return out};
   const cur=agg(year),prev=agg(year-1);
   $("#ps-chart").innerHTML=barChart(cur.map(val),prev.map(val),0,false);
   const t=cur.reduce((a,r)=>({sl:a.sl+r.sl,dt:a.dt+r.dt,lai:a.lai+r.lai}),{sl:0,dt:0,lai:0});
   const tp=prev.reduce((a,r)=>a+r.sl,0);
-  $("#ps-sum").textContent=sp?`Năm ${year}: ${fmtN(t.sl)} cái · doanh thu ${vnd(t.dt)} · lãi ${vnd(t.lai)}. Năm ${year-1}: ${fmtN(tp)} cái.`:"";
+  $("#ps-sum").textContent=`Năm ${year}: ${fmtN(t.sl)} cái · doanh thu ${vnd(t.dt)} · lãi ${vnd(t.lai)}. Năm ${year-1}: ${fmtN(tp)} cái.`+(()=>{const l=khLine(khStat(salesBetween(year+"-01-01",year+"-12-31").filter(s=>s.sp===sp&&(!qc||s.qc===qc))));return l?" "+l+".":""})();
 }
 function renderSlow(){
   const last=new Map();for(const d of Object.keys(days))for(const s of days[d].sales||[]){if(!last.has(s.sp)||last.get(s.sp)<d)last.set(s.sp,d)}
   const t=today();const slow=[];
   for(const [sp,d] of last){const n=Math.round((parseDs(t)-parseDs(d))/864e5);if(n>60)slow.push([sp,d,n])}
   slow.sort((a,b)=>b[2]-a[2]);
-  $("#slow").innerHTML=slow.length?slow.slice(0,15).map(([sp,d,n])=>`<div class="li"><span>${esc(sp)}</span><span class="small muted num">${n} ngày · lần cuối ${dmy(d)}</span></div>`).join("")
+  $("#slow").innerHTML=slow.length?slow.slice(0,15).map(([sp,d,n])=>`<div class="li"><span>${esc(sp)}</span><span class="small muted num">${n} ngày · lần cuối ${d.slice(8)}/${d.slice(5,7)}/${d.slice(0,4)}</span></div>`).join("")
     :`<div class="small muted">Không có sản phẩm chậm bán.${last.size?"":" (Chưa có số liệu bán.)"}</div>`;
 }
 
-/* ---------- XUẤT ---------- */
+/* ---------- XUẤT & GIÁ ---------- */
 function exportRange(){let f=$("#ex-from").value,t=$("#ex-to").value;if(!f)f="2000-01-01";if(!t)t="2999-12-31";if(f>t)[f,t]=[t,f];return [f,t]}
 function exportRows(f,t){
-  if(!f)[f,t]=exportRange();
+  if(!f){[f,t]=exportRange()}
   return salesBetween(f,t).map(s=>{const base=BASEKEY.get(key(s.sp,s.qc));const c=calc(s);
-    const priceCol=s.gbtt!=null?s.gbtt:(!base||N(base.gb0)!==N(s.gb)?s.gb:null);
+    const priceCol=s.gbtt!=null?s.gbtt:(base&&N(base.gb0)!==N(s.gb)?s.gb:(!base?s.gb:null));
     return {s,c,priceCol}});
 }
-function priceChangeRows(){const out=[];for(const k of Object.keys(cat.prices)){const i=k.indexOf("|");for(const e of cat.prices[k])out.push([e.from,k.slice(0,i),k.slice(i+1),e.gn??"",e.gb??""])}return out.sort((a,b)=>a[0]<b[0]?-1:1)}
+function priceChangeRows(){const out=[];for(const k of Object.keys(cat.prices)){const i=k.indexOf("|");const sp=k.slice(0,i),qc=k.slice(i+1);for(const e of cat.prices[k])out.push([e.from,sp,qc,e.gn??"",e.gb??""])}return out.sort((a,b)=>a[0]<b[0]?-1:1)}
 function renderExport(){
   const rows=exportRows();const r=sumSales(rows.map(x=>x.s));
   $("#ex-count").textContent=rows.length?`${rows.length} dòng · ${fmtN(r.sl)} cái · doanh thu ${vnd(r.dt)}`:"Không có dòng bán nào trong khoảng ngày này.";
+  const b=$("#ex-xlsx-btn");
+  if(store.downloads===null){b.textContent="Tải file: không hỗ trợ ở đây – dùng nút Sao chép";b.disabled=true}else{b.textContent="Tải file Excel (.xlsx)";b.disabled=!rows.length}
 }
-function buildWorkbook(rows){
-  const d=x=>parseDs(x);
+const FULL_NAME="SoBanHang_DuLieu.xlsx";
+async function doXlsx(full){
+  const rows=full?exportRows("2000-01-01","2999-12-31"):exportRows();if(!rows.length){toast("Không có dữ liệu trong khoảng ngày này");return}
+  if(!window.XLSX){toast("Chưa tải xong thư viện Excel, thử lại sau vài giây");return}
+  const d=x=>{const [y,m,k]=x.split("-").map(Number);return {t:"n",v:Math.round(Date.UTC(y,m-1,k)/864e5)+25569,z:"dd/mm/yyyy"}};   // ngày chẵn, không lệch giờ
   const main=[["Ngày bán","Sản phẩm","Quy cách","SL (cái)","Giá bán thực tế/cái","Giảm trừ DT","Ghi chú / Khách hàng"]];
   for(const {s,priceCol} of rows)main.push([d(s.date),s.sp,s.qc,N(s.sl),priceCol==null?null:N(priceCol),N(s.gt)||null,s.note||null]);
-  const det=[["Ngày bán","Sản phẩm","Quy cách","SL","Giá nhập/cái","Giá bán/cái","Giảm trừ","Tổng giá vốn","Doanh thu","Lãi gộp","Ghi chú"]];
-  for(const {s,c} of rows)det.push([d(s.date),s.sp,s.qc,N(s.sl),N(s.gn),N(c.price),c.gt,c.von,c.dt,c.lai,s.note||""]);
+  const det=[["Ngày bán","Sản phẩm","Quy cách","SL","Giá nhập/cái","Giá bán/cái","Giảm trừ","Tổng giá vốn","Doanh thu","Lãi gộp","Ghi chú","Khách"]];
+  for(const {s,c} of rows)det.push([d(s.date),s.sp,s.qc,N(s.sl),N(s.gn),N(c.price),c.gt,c.von,c.dt,c.lai,s.note||"",s.kh==="cu"?"Khách cũ":s.kh==="moi"?"Khách mới":""]);
   const pc=[["Ngày áp dụng","Sản phẩm","Quy cách","Giá nhập mới","Giá bán mới"]];
   for(const r of priceChangeRows())pc.push([d(r[0]),r[1],r[2],r[3]===""?null:N(r[3]),r[4]===""?null:N(r[4])]);
-  const sumRows=[["Tháng","Số lượt bán","SL (cái)","Tổng giá vốn","Doanh thu","Giảm trừ","Lãi gộp","Biên lãi"]];
-  const byM=new Map();for(const {s} of rows){const k=s.date.slice(0,7);if(!byM.has(k))byM.set(k,[]);byM.get(k).push(s)}
-  for(const k of [...byM.keys()].sort()){const r=sumSales(byM.get(k));sumRows.push([k.slice(5)+"/"+k.slice(0,4),r.n,r.sl,r.von,r.dt,r.gt,r.lai,r.dt?Math.round(r.lai/r.dt*1000)/1000:null])}
   const wb=XLSX.utils.book_new();
   const mk=(aoa,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true,dateNF:"dd/mm/yyyy"});ws["!cols"]=w.map(x=>({wch:x}));return ws};
   XLSX.utils.book_append_sheet(wb,mk(main,[12,30,30,8,18,12,28]),"Dán vào v5");
-  XLSX.utils.book_append_sheet(wb,mk(det,[12,30,30,6,12,12,10,14,14,12,24]),"Chi tiết");
+  XLSX.utils.book_append_sheet(wb,mk(det,[12,30,30,6,12,12,10,14,14,12,24,11]),"Chi tiết");
   XLSX.utils.book_append_sheet(wb,mk(pc,[14,30,30,14,14]),"Đổi giá");
+  const sumRows=[["Tháng","Số lượt bán","SL (cái)","Tổng giá vốn","Doanh thu","Giảm trừ","Lãi gộp","Biên lãi"]];
+  const byM=new Map();for(const {s} of rows){const k=s.date.slice(0,7);if(!byM.has(k))byM.set(k,[]);byM.get(k).push(s)}
+  for(const k of [...byM.keys()].sort()){const r=sumSales(byM.get(k));sumRows.push([k.slice(5)+"/"+k.slice(0,4),r.n,r.sl,r.von,r.dt,r.gt,r.lai,r.dt?Math.round(r.lai/r.dt*1000)/1000:null])}
   const sws=mk(sumRows,[10,12,10,14,14,12,14,10]);
   for(let i=2;i<=sumRows.length;i++){const c=sws["H"+i];if(c)c.z="0.0%";for(const col of "DEFG"){const x=sws[col+i];if(x)x.z="#,##0"}}
   XLSX.utils.book_append_sheet(wb,sws,"Tổng hợp tháng");
-  return XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  const [f,t]=exportRange();const all=full||(!$("#ex-from").value&&!$("#ex-to").value);const name=full?FULL_NAME:all?"BanHang_tat_ca.xlsx":`BanHang_${f===t?f:f+"_den_"+t}.xlsx`;
+  const buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+  const dl=store.downloads;if(!dl){toast("Thiết bị này không tải file được – dùng nút Sao chép");return}
+  try{await dl.save({filename:name,data:new Blob([buf])});if(full&&window.sbhBackedUp)window.sbhBackedUp();toast(full?"Đã tạo file mới":"Đã tạo file "+name)}
+  catch(e){const c=e&&e.code;toast(c==="declined"?"Đã hủy tải file":c==="rate_limited"?"Đang có một lần tải khác, thử lại sau":c==="host_unavailable"?"App này không lưu file được – mở link bằng Safari":"Không tải được file – dùng nút Sao chép")}
 }
-const XMIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-function shareFile(blob,name,onDone){
-  const file=new File([blob],name,{type:blob.type});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title:name}).then(()=>{onDone&&onDone();toast("Đã chia sẻ "+name)}).catch(e=>{if(e&&e.name!=="AbortError")downloadFile(blob,name,onDone);else toast("Đã hủy")});
-  }else downloadFile(blob,name,onDone);
+/* ---------- file chuyển / sao lưu toàn bộ (.json) ---------- */
+function backupObj(){return {app:"SoBanHang",v:2,at:new Date().toISOString(),base:{rows:BASE.map(it=>({s:it.sp,q:it.qc,n:it.gn0,b:it.gb0})),file:base.file||"danh mục trong app"},cat:{extra:cat.extra,prices:cat.prices},days}}
+async function saveBackup(){
+  const ns=Object.values(days).reduce((a,d)=>a+(d.sales||[]).length,0);const dl=store.downloads;
+  if(!dl){toast("Ở đây không lưu được file – mở bằng Safari");return}
+  try{await dl.save({filename:"SoBanHang_ChuyenApp.json",data:new Blob([JSON.stringify(backupObj())],{type:"application/json"})});toast(`Đã tạo file: ${ns} món đã bán`);if(window.sbhBackedUp)window.sbhBackedUp()}
+  catch(e){toast(e&&e.code==="declined"?"Đã hủy":"Chưa lưu được file, thử lại")}
 }
-function downloadFile(blob,name,onDone){
-  const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),60000);onDone&&onDone();toast("Đã tạo file "+name);
+let rsData=null;
+async function pickBackup(e){
+  const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  try{const o=JSON.parse(await f.text());
+    if(!o||o.app!=="SoBanHang"||!o.days||typeof o.days!=="object")throw 0;
+    rsData=o;const cur=Object.values(days).reduce((a,d)=>a+(d.sales||[]).length,0);
+    if(!cur){applyBackup();return}
+    const n=Object.values(o.days).reduce((a,d)=>a+(d.sales||[]).length,0);
+    location.hash="them";const el=$("#rs-ask");el.hidden=false;
+    el.innerHTML=`File có <b>${fmtN(n)}</b> món đã bán, app đang có <b>${fmtN(cur)}</b> món. Tiếp tục sẽ <b>thay toàn bộ</b> dữ liệu trong app.<div class="row" style="margin-top:8px"><button class="btn" data-act="rs-no">Hủy</button><button class="btn danger armed block" data-act="rs-yes">Thay toàn bộ</button></div>`;
+    setTimeout(()=>el.scrollIntoView({block:"center"}),60);
+  }catch(err){toast("File này không phải file dữ liệu của Sổ Bán Hàng")}
 }
-function doXlsx(full){
-  const rows=full?exportRows("2000-01-01","2999-12-31"):exportRows();
-  if(!rows.length){toast("Chưa có dòng bán nào để xuất");return}
-  if(!window.XLSX){toast("Cần mạng lần đầu để tải bộ tạo Excel – thử lại khi có mạng");return}
-  const buf=buildWorkbook(rows);
-  const [f,t]=exportRange();const all=!$("#ex-from").value&&!$("#ex-to").value;
-  const name=full?"SoBanHang_DuLieu.xlsx":all?"BanHang_tat_ca.xlsx":`BanHang_${f===t?f:f+"_den_"+t}.xlsx`;
-  shareFile(new Blob([buf],{type:XMIME}),name,full?()=>{meta.lastExport=Date.now();persistMeta("meta",meta)}:null);
+function applyBackup(){
+  const o=rsData;rsData=null;$("#rs-ask").hidden=true;if(!o)return;const now=Date.now();
+  const b=Array.isArray(o.base)?o.base.map(r=>({s:r.sp,q:r.qc,n:r.gn0,b:r.gb0})):((o.base&&o.base.rows)||[]);
+  const c=o.cat||{};const nd={};
+  for(const k of Object.keys(o.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const d=o.days[k]||{};nd[k]={sales:Array.isArray(d.sales)?d.sales:[],note:String(d.note||""),updatedAt:N(d.updatedAt)||now}}
+  if(b.length){base={rows:b,file:String((o.base&&o.base.file)||"file chuyển"),updatedAt:now};setBase(b)}
+  cat={extra:Array.isArray(c.extra)?c.extra:[],prices:c.prices&&typeof c.prices==="object"?c.prices:{},updatedAt:now};
+  days=nd;invalidate();saveLocal();
+  const n=Object.values(nd).reduce((a,d)=>a+d.sales.length,0);
+  renderAll();setStatus();toast(`Đã nhập ${fmtN(BASE.length)} quy cách, ${fmtN(n)} món đã bán`);
 }
 async function doCopy(){
   const rows=exportRows();if(!rows.length){toast("Không có dữ liệu trong khoảng ngày này");return}
+  const dmy=x=>x.slice(8)+"/"+x.slice(5,7)+"/"+x.slice(0,4);
   const clean=v=>String(v??"").replace(/[\t\r\n]+/g," ");
   const text=rows.map(({s,priceCol})=>[dmy(s.date),clean(s.sp),clean(s.qc),N(s.sl),priceCol==null?"":N(priceCol),N(s.gt)||"",clean(s.note)].join("\t")).join("\n");
   const box=$("#ex-box");box.value=text;
   try{await navigator.clipboard.writeText(text);box.hidden=true;toast(`Đã sao chép ${rows.length} dòng`)}
-  catch(e){box.hidden=false;box.focus();box.select();toast("Chạm giữ vào ô bên dưới → Sao chép")}
+  catch(e){box.hidden=false;box.focus();box.select();toast("Bấm giữ vào ô bên dưới → Sao chép")}
 }
-
-/* ---------- DANH MỤC & GIÁ ---------- */
-let catOpen=null;
 function renderCatalog(){
   const q=norm($("#cq").value.trim());
   const list=q?items().filter(it=>norm(it.sp+" "+it.qc).includes(q)).slice(0,30):items().filter(it=>it.changed||it.extra).slice(0,30);
   $("#clist").innerHTML=list.length?list.map(it=>{const k=key(it.sp,it.qc);const open=catOpen===k;
-    const h=cat.prices[k]||[];const last=h[h.length-1];
-    return `<div class="li" style="flex-direction:column;align-items:stretch"><button class="row between" style="background:none;border:0;padding:0;text-align:left;width:100%;min-height:44px" data-act="cat-open" data-k="${esc(k)}"><span><b>${esc(it.sp)}</b><br><span class="small muted">${esc(it.qc)}${it.extra?' <span class="tag">mới thêm</span>':""}${last?` <span class="tag">đổi từ ${esc(dmy(last.from))}</span>`:""}</span></span><span class="small num" style="text-align:right">nhập ${fmtK(it.gn)}<br><b>bán ${fmtK(it.gb)}</b></span></button>${open?`
+    const h=(cat.prices[k]||[]);const last=h[h.length-1];
+    return `<div class="li" style="flex-direction:column;align-items:stretch"><button class="row between" style="background:none;border:0;padding:0;text-align:left;width:100%;min-height:40px" data-act="cat-open" data-k="${esc(k)}"><span><b>${esc(it.sp)}</b><br><span class="small muted">${esc(it.qc)}${it.extra?' <span class="tag">mới thêm</span>':""}${last?` <span class="tag">đổi từ ${esc(last.from.slice(8))}/${esc(last.from.slice(5,7))}</span>`:""}</span></span><span class="small num" style="text-align:right">nhập ${fmtK(it.gn)}<br><b>bán ${fmtK(it.gb)}</b></span></button>${open?`
       <div class="grid2" style="margin-top:8px"><div><label class="lab" for="cp-gn">Giá nhập mới</label><input class="field num" id="cp-gn" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.gn)}"></div><div><label class="lab" for="cp-gb">Giá bán mới</label><input class="field num" id="cp-gb" type="number" inputmode="decimal" min="0" step="any" value="${esc(it.gb)}"></div></div>
-      <div style="margin-top:8px"><label class="lab" for="cp-from">Áp dụng từ ngày</label><input class="field" id="cp-from" type="date" value="${today()}"></div>
+      <div><label class="lab" for="cp-from" style="margin-top:8px">Áp dụng từ ngày</label><input class="field" id="cp-from" type="date" value="${today()}"></div>
       <div class="small muted" style="margin-top:6px">Các món đã bán trước ngày áp dụng giữ nguyên giá cũ.</div>
       <div class="row" style="margin-top:8px">${h.length?`<button class="btn" data-act="cat-reset" data-k="${esc(k)}">Về giá gốc</button>`:""}<button class="btn primary block" data-act="cat-save" data-k="${esc(k)}">Lưu giá mới</button></div>`:""}</div>`}).join("")
     :`<div class="small muted">${q?"Không tìm thấy.":"Gõ tên để tìm. Sản phẩm đã đổi giá hoặc mới thêm sẽ hiện ở đây."}</div>`;
 }
+let catOpen=null;
 function saveCatPrice(k){
   const it=items().find(x=>key(x.sp,x.qc)===k);if(!it)return;
   const gn=N($("#cp-gn").value),gb=N($("#cp-gb").value),from=$("#cp-from").value||today();
   if(!(gb>0)||gn<0){toast("Nhập giá hợp lệ (nghìn đồng)");return}
   const h=(cat.prices[k]||[]).filter(e=>e.from!==from);h.push({from,gn,gb});h.sort((a,b)=>a.from<b.from?-1:1);
-  cat.prices={...cat.prices,[k]:h};saveCat();catOpen=null;toast("Đã lưu giá mới");renderAll();
+  cat.prices={...cat.prices,[k]:h};cat.updatedAt=Date.now();invalidate();persist("catalog");catOpen=null;toast("Đã lưu giá mới");renderAll();
 }
-function resetCatPrice(k){const p={...cat.prices};delete p[k];cat.prices=p;saveCat();catOpen=null;toast("Đã về giá gốc");renderAll()}
+function resetCatPrice(k){const p={...cat.prices};delete p[k];cat.prices=p;cat.updatedAt=Date.now();invalidate();persist("catalog");catOpen=null;toast("Đã về giá gốc");renderAll()}
 function addProduct(){
   const sp=$("#np-sp").value.trim(),qc=$("#np-qc").value.trim(),gn=N($("#np-gn").value),gb=N($("#np-gb").value);const msg=$("#np-msg");
   if(!sp||!qc){msg.textContent="Nhập tên sản phẩm và quy cách.";return}
   if(!(gb>0)||gn<0){msg.textContent="Nhập giá nhập và giá bán (nghìn đồng).";return}
   if(findItem(sp,qc)){msg.textContent="Sản phẩm + quy cách này đã có trong danh mục.";return}
-  cat.extra=[...cat.extra,{sp,qc,gn,gb}];saveCat();
+  cat.extra=[...cat.extra,{sp,qc,gn,gb}];cat.updatedAt=Date.now();invalidate();persist("catalog");
   for(const id of ["np-sp","np-qc","np-gn","np-gb"])$("#"+id).value="";
   msg.textContent=`Đã thêm “${sp} – ${qc}”. Nhớ thêm dòng này vào sheet Danh Mục của file v5 trên máy tính.`;renderAll();
 }
-
-/* ---------- nhập file: danh mục v5, dữ liệu app cũ, sao lưu ---------- */
-function readXlsx(file){return file.arrayBuffer().then(b=>XLSX.read(b,{type:"array",cellDates:true}))}
-function sheetBy(wb,want){const n=wb.SheetNames.find(x=>norm(x).includes(want));return n?wb.Sheets[n]:null}
-function toDs(v){
-  if(v instanceof Date&&!isNaN(v))return ds(new Date(v.getFullYear(),v.getMonth(),v.getDate()+(v.getHours()>=12?1:0)));
-  if(typeof v==="number"&&v>20000){const d=new Date(Math.round((v-25569)*864e5));return ds(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))}
-  if(typeof v==="string"){let m=v.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)return m[3]+"-"+pad(+m[2])+"-"+pad(+m[1]);m=v.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+"-"+m[2]+"-"+m[3]}
-  return null;
+/* ---------- nhập danh mục từ file v5 ---------- */
+let imp=null;
+const shName=(wb,n)=>wb.SheetNames.find(s=>norm(s).replace(/\s+/g," ").trim()===n);
+const cellStr=v=>v==null?"":String(v).replace(/\s+/g," ").trim();      // chỉ dùng để dò tiêu đề / ngày
+const cellVal=v=>v==null?"":String(v).trim();                          // tên & quy cách: giữ nguyên như trong file
+function cellDate(v){
+  if(typeof v==="number"&&v>20000&&v<80000){const p=XLSX.SSF.parse_date_code(v);return p?p.y+"-"+pad(p.m)+"-"+pad(p.d):null}
+  const m=cellStr(v).match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return m[3]+"-"+pad(+m[2])+"-"+pad(+m[1]);
+  const m2=cellStr(v).match(/^(\d{4})-(\d{2})-(\d{2})/);return m2?m2[1]+"-"+m2[2]+"-"+m2[3]:null;
 }
-async function importCatalog(file){
-  if(!window.XLSX){toast("Cần có mạng lần đầu để đọc file Excel");return}
-  try{
-    const wb=await readXlsx(file);const ws=sheetBy(wb,"danh muc");
-    if(!ws){dataMsg("Không thấy sheet “Danh Mục” trong file này. Hãy chọn file Quan_Ly_Ban_Hang_v5.xlsx.",true);return}
-    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,blankrows:false});const list=[];const seen=new Set();
-    for(const r of rows){const sp=r[1],qc=r[2],gn=r[3],gb=r[4];
-      if(typeof sp!=="string"||!sp.trim()||qc==null||typeof gn!=="number"||typeof gb!=="number")continue;
-      const it={sp:sp.trim(),qc:String(qc).trim(),gn0:gn,gb0:gb};const k=key(it.sp,it.qc);if(seen.has(k))continue;seen.add(k);list.push(it)}
-    if(!list.length){dataMsg("Sheet Danh Mục không có dòng sản phẩm nào có đủ tên, quy cách và giá.",true);return}
-    setBase(list);await persistMeta("base",list);
-    dataMsg(`Đã nhập ${list.length} quy cách của ${new Set(list.map(x=>x.sp)).size} sản phẩm.`);toast("Đã nhập danh mục");renderAll();
-  }catch(e){dataMsg("Không đọc được file. Hãy chọn đúng file Excel .xlsx.",true)}
+function headerOf(aoa,must){const h=aoa.findIndex(r=>Array.isArray(r)&&r.some(c=>norm(cellStr(c)).includes(must)));return h<0?null:{h,cols:aoa[h].map(c=>norm(cellStr(c)))}}
+async function readV5(file){
+  const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});
+  const dm=shName(wb,"danh muc");if(!dm)throw new Error("Không thấy sheet “Danh Mục” trong file này.");
+  const aoa=XLSX.utils.sheet_to_json(wb.Sheets[dm],{header:1,raw:true,defval:null});
+  const hd=headerOf(aoa,"ten san pham");if(!hd)throw new Error("Không thấy dòng tiêu đề “Tên sản phẩm” trong sheet Danh Mục.");
+  const f=t=>hd.cols.findIndex(x=>t.every(w=>x.includes(w)));
+  const cSp=f(["ten san pham"]),cQc=f(["quy cach"]);let cGn=f(["gia nhap","goc"]),cGb=f(["gia ban","goc"]);
+  if(cGn<0)cGn=f(["gia nhap"]);if(cGb<0)cGb=f(["gia ban"]);
+  if(cQc<0||cGn<0||cGb<0)throw new Error("Sheet Danh Mục thiếu cột Quy cách / Giá nhập / Giá bán.");
+  const rows=[],seen=new Set(),bad=[],dup=[];
+  for(let i=hd.h+1;i<aoa.length;i++){const r=aoa[i]||[];const sp=cellVal(r[cSp]);if(!sp)continue;
+    const qc=cellVal(r[cQc])||"(không ghi quy cách)",gn=Number(r[cGn]),gb=Number(r[cGb]);
+    if(!Number.isFinite(gn)||!Number.isFinite(gb)||gb<=0||gn<0){bad.push(i+1);continue}
+    const k=key(sp,qc);if(seen.has(k)){dup.push(i+1);continue}seen.add(k);rows.push({s:sp,q:qc,n:gn,b:gb})}
+  if(!rows.length)throw new Error("Sheet Danh Mục không có dòng sản phẩm nào hợp lệ.");
+  const pcs=[];const dg=shName(wb,"doi gia");
+  if(dg){const a=XLSX.utils.sheet_to_json(wb.Sheets[dg],{header:1,raw:true,defval:null});const h=headerOf(a,"ngay ap dung");
+    if(h)for(let i=h.h+1;i<a.length;i++){const r=a[i]||[];const from=cellDate(r[0]),sp=cellVal(r[1]),qc=cellVal(r[2]);if(!from||!sp||!qc)continue;
+      const gn=r[3]===null||r[3]===""?null:Number(r[3]),gb=r[4]===null||r[4]===""?null:Number(r[4]);
+      if((gn!=null&&!Number.isFinite(gn))||(gb!=null&&!Number.isFinite(gb))||(gn==null&&gb==null))continue;pcs.push({from,sp,qc,gn,gb})}}
+  return {rows,pcs,bad,dup,file:file.name};
 }
-async function importOld(file){
-  if(!window.XLSX){toast("Cần có mạng lần đầu để đọc file Excel");return}
-  try{
-    const wb=await readXlsx(file);const ws=sheetBy(wb,"chi tiet");
-    if(!ws){dataMsg("Không thấy sheet “Chi tiết”. Hãy chọn file SoBanHang_DuLieu.xlsx xuất từ app cũ.",true);return}
-    const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,blankrows:false}).slice(1);
-    const sig=s=>[s.date,s.sp,s.qc,N(s.sl),N(s.gbtt??s.gb),N(s.gt),s.note||""].join("|");
-    const have=new Set();for(const d of Object.keys(days))for(const s of days[d].sales||[])have.add(sig({...s,date:d}));
-    let add=0,skip=0;const touched=new Set();
-    for(const r of rows){const date=toDs(r[0]);const sp=r[1],qc=r[2];if(!date||typeof sp!=="string"||qc==null||!(N(r[3])>0)){continue}
-      const s={id:uid(),sp:sp.trim(),qc:String(qc).trim(),sl:N(r[3]),gn:N(r[4]),gb:N(r[5]),gbtt:null,gt:N(r[6]),note:r[10]?String(r[10]):"",t:Date.now()};
-      const base=BASEKEY.get(key(s.sp,s.qc));if(base){const p=priceAt(base,date);if(N(p.gb)!==s.gb){s.gbtt=s.gb;s.gb=N(p.gb)}}
-      if(have.has(sig({...s,date}))){skip++;continue}
-      have.add(sig({...s,date}));if(!days[date])days[date]={sales:[],note:""};days[date].sales.push(s);touched.add(date);add++}
-    for(const d of touched)await persistDay(d);
-    dataMsg(`Đã chuyển ${add} món${skip?`, bỏ qua ${skip} món đã có`:""}.`);toast("Đã chuyển dữ liệu");renderAll();
-  }catch(e){dataMsg("Không đọc được file. Hãy chọn file SoBanHang_DuLieu.xlsx.",true)}
+function diffImport(d){
+  const nk=new Map(d.rows.map(r=>[key(r.s,r.q),r]));
+  const added=[],price=[],removed=[],ren=new Map();
+  for(const [k,r] of nk){const o=BASEKEY.get(k);if(!o)added.push(r);else if(N(o.gn0)!==N(r.n)||N(o.gb0)!==N(r.b))price.push({r,o})}
+  const byQc=new Map();for(const r of added){if(!byQc.has(r.q))byQc.set(r.q,[]);byQc.get(r.q).push(r)}
+  for(const o of BASE){const k=key(o.sp,o.qc);if(nk.has(k))continue;const c=byQc.get(o.qc);if(c&&c.length===1)ren.set(k,c[0].s);else removed.push(o)}
+  const renTo=new Set([...ren.entries()].map(([k,s])=>key(s,k.slice(k.indexOf("|")+1))));
+  const added2=added.filter(r=>!renTo.has(key(r.s,r.q)));
+  const pcsNew=d.pcs.filter(p=>nk.has(key(p.sp,p.qc))&&!(cat.prices[key(p.sp,p.qc)]||[]).some(e=>e.from===p.from&&e.gn==p.gn&&e.gb==p.gb));
+  return {added:added2,price,removed,ren,pcsNew};
 }
-function backup(){
-  const data={app:"SoBanHang",version:1,exportedAt:new Date().toISOString(),base:BASE,cat,days,meta};
-  shareFile(new Blob([JSON.stringify(data)],{type:"application/json"}),`SoBanHang_SaoLuu_${today()}.json`,null);
+function renderImport(){
+  const info=$("#imp-info");if(!info)return;
+  info.innerHTML=base.rows?`Danh mục đang dùng: <b>${esc(base.file||"file v5")}</b> · ${fmtN(BASE.length)} dòng · nhập lúc ${esc(new Date(base.updatedAt).toLocaleString("vi-VN"))}.`
+    :`Danh mục đang dùng: chưa nhập. Sửa giá hoặc thêm sản phẩm trong file v5, lưu file lên Google Drive, rồi chọn file ở đây.`;
+  const el=$("#imp-prev");
+  if(!imp){el.innerHTML="";return}
+  if(imp.err){el.innerHTML=`<div class="banner"><b>Không đọc được file.</b> ${esc(imp.err)}</div>`;return}
+  const {d,x}=imp;const li=(arr,f)=>arr.slice(0,12).map(f).join("")+(arr.length>12?`<div class="li small muted">… và ${arr.length-12} dòng nữa</div>`:"");
+  const sec=(t,arr,f)=>arr.length?`<details class="small"><summary><b>${t} (${arr.length})</b></summary><div class="list-plain">${li(arr,f)}</div></details>`:"";
+  const renArr=[...x.ren.entries()];const nothing=!x.added.length&&!x.price.length&&!x.removed.length&&!renArr.length&&!x.pcsNew.length;
+  el.innerHTML=`<div class="banner"><b>${esc(d.file)}</b>: ${fmtN(d.rows.length)} dòng danh mục.${d.bad.length?` Bỏ qua ${d.bad.length} dòng thiếu giá (dòng ${esc(d.bad.slice(0,8).join(", "))}${d.bad.length>8?"…":""}).`:""}${d.dup.length?` Bỏ qua ${d.dup.length} dòng trùng.`:""}</div>`
+    +(nothing?`<div class="small muted">Danh mục trong file giống hệt app – không có gì để cập nhật.</div>`:
+    sec("Sản phẩm / quy cách mới",x.added,r=>`<div class="li"><span>${esc(r.s)}<br><span class="small muted">${esc(r.q)}</span></span><span class="small num">${fmtK(r.n)} / <b>${fmtK(r.b)}</b></span></div>`)
+    +sec("Đổi giá gốc",x.price,({r,o})=>`<div class="li"><span>${esc(r.s)}<br><span class="small muted">${esc(r.q)}</span></span><span class="small num">${fmtK(o.gn0)}/${fmtK(o.gb0)} → <b>${fmtK(r.n)}/${fmtK(r.b)}</b></span></div>`)
+    +sec("Đổi tên sản phẩm (đơn đã bán chuyển theo)",renArr,([k,s])=>`<div class="li"><span>${esc(k.slice(0,k.indexOf("|")))} → <b>${esc(s)}</b><br><span class="small muted">${esc(k.slice(k.indexOf("|")+1))}</span></span></div>`)
+    +sec("Không còn trong file (đơn cũ vẫn giữ)",x.removed,o=>`<div class="li"><span>${esc(o.sp)}<br><span class="small muted">${esc(o.qc)}</span></span></div>`)
+    +sec("Dòng Đổi Giá mới",x.pcsNew,p=>`<div class="li"><span>${esc(p.sp)}<br><span class="small muted">${esc(p.qc)} · từ ${esc(p.from.slice(8))}/${esc(p.from.slice(5,7))}/${esc(p.from.slice(0,4))}</span></span><span class="small num">${p.gn==null?"–":fmtK(p.gn)} / <b>${p.gb==null?"–":fmtK(p.gb)}</b></span></div>`))
+    +`<div class="row"><button class="btn" data-act="imp-cancel">Hủy</button>${nothing?"":`<button class="btn primary block" data-act="imp-apply">Áp dụng vào app</button>`}</div>`;
 }
-let pendingRestore=null;
-async function pickRestore(file){
-  try{const d=JSON.parse(await file.text());if(!d||d.app!=="SoBanHang"||typeof d.days!=="object")throw 0;
-    pendingRestore=d;const ns=Object.values(d.days).reduce((a,x)=>a+(x.sales||[]).length,0);
-    dataMsg(`Bản sao lưu ngày ${String(d.exportedAt||"").slice(0,10)}: ${ns} món. Dữ liệu hiện tại sẽ bị thay toàn bộ.`);$("#restore-confirm").hidden=false;
-  }catch(e){dataMsg("File này không phải bản sao lưu của Sổ Bán Hàng.",true)}
+async function onImpFile(e){
+  const file=e.target.files&&e.target.files[0];e.target.value="";if(!file)return;
+  if(!window.XLSX){imp={err:"Chưa tải xong thư viện Excel, thử lại sau vài giây."};renderImport();return}
+  imp={err:"Đang đọc…"};renderImport();
+  try{const d=await readV5(file);imp={d,x:diffImport(d)}}catch(err){imp={err:(err&&err.message)||"File không đúng định dạng .xlsx."}}
+  renderImport();
 }
-async function doRestore(){
-  const d=pendingRestore;if(!d)return;pendingRestore=null;$("#restore-confirm").hidden=true;
-  try{setBase(Array.isArray(d.base)?d.base:[]);cat=d.cat||{extra:[],prices:{},updatedAt:0};await persistMeta("base",BASE);await persistMeta("cat",cat);
-    await replaceAll(d.days||{});dataMsg("Đã khôi phục xong.");toast("Đã khôi phục");renderAll();setStatus();
-  }catch(e){dataMsg("Khôi phục không thành công.",true)}
+function applyImport(){
+  if(!imp||!imp.d)return;const {d,x}=imp;const now=Date.now();
+  base={rows:d.rows,file:d.file,updatedAt:now};setBase(base.rows);persist("catbase");
+  let catCh=false;
+  if(x.ren.size){for(const dt of Object.keys(days)){if(days[dt]&&migSales(days[dt].sales,x.ren)){days[dt].updatedAt=now;persist(dt)}}if(migCat(x.ren))catCh=true}
+  if(x.pcsNew.length){const p={...cat.prices};for(const c of x.pcsNew){const k=key(c.sp,c.qc);const h=(p[k]||[]).filter(e=>e.from!==c.from);h.push({from:c.from,gn:c.gn,gb:c.gb});h.sort((a,b)=>a.from<b.from?-1:1);p[k]=h}cat.prices=p;catCh=true}
+  const ex=cat.extra.filter(e=>!BASEKEY.has(key(e.sp,e.qc)));if(ex.length!==cat.extra.length){cat.extra=ex;catCh=true}
+  if(catCh){cat.updatedAt=now;persist("catalog")}
+  invalidate();imp=null;toast("Đã cập nhật danh mục từ "+d.file);renderAll();
 }
-function dataMsg(t,bad){const el=$("#data-msg");el.textContent=t;el.style.color=bad?"var(--bad)":"var(--good)"}
-for(const [id,fn] of [["file-catalog",importCatalog],["file-old",importOld],["file-restore",pickRestore]]){
-  $("#"+id).addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];e.target.value="";if(f){if(id!=="file-catalog"||location.hash!=="#ban")location.hash="#them";fn(f)}});
+function renderStoreInfo(){
+  const el=$("#store-info");if(!el)return;
+  const nd=Object.keys(days).filter(d=>(days[d].sales||[]).length).length,ns=Object.values(days).reduce((a,d)=>a+(d.sales||[]).length,0);
+  el.innerHTML=`<b>Dữ liệu nằm trong iPhone này.</b> Gỡ app là mất phần chưa sao lưu, nên mỗi tuần hãy xuất Excel hoặc sao lưu vào Google Drive.<br><span class="muted">${ns} món đã bán trong ${nd} ngày · ${BASE.length} quy cách.</span>`;
+  const dl=$("#sp-list");if(dl&&dl.options.length!==groups().size)dl.innerHTML=[...groups().keys()].map(n=>`<option value="${esc(n)}"></option>`).join("");
 }
 
 /* ---------- routing & events ---------- */
 const VIEWS=["ban","ngay","thong-ke","them"];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:"ban"}
-function renderAll(){const v=view();
+function renderAll(){const v=view();document.body.classList.toggle("wide",v==="thong-ke");
   for(const x of VIEWS)$("#v-"+x).hidden=x!==v;
-  for(const a of document.querySelectorAll("nav.tabs a")){if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
-  if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="them"){renderExport();renderCatalog();renderSpList()}
-  setStatus();
+  for(const a of document.querySelectorAll("nav.tabs a"))a.toggleAttribute("aria-current",a.dataset.v===v),a.dataset.v===v&&a.setAttribute("aria-current","page");
+  if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="them"){renderExport();renderCatalog();renderImport();renderStoreInfo()}
 }
-function renderSpList(){const dl=$("#sp-list");if(dl.options.length!==groups().size)dl.innerHTML=[...groups().keys()].map(n=>`<option value="${esc(n)}"></option>`).join("")}
-window.addEventListener("hashchange",()=>{saveNote();renderAll();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{renderAll();window.scrollTo(0,0)});
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;
   if(a==="go"){location.hash=el.dataset.to}
   else if(a==="day-prev"){saveNote();curDate=addDays(curDate,-1);renderAll()}
   else if(a==="day-next"){saveNote();curDate=addDays(curDate,1);renderAll()}
-  else if(a==="toggle-sp"||a==="open-sp"){const sp=el.dataset.sp;openSp=(a==="toggle-sp"&&openSp===sp)?null:sp;if(a==="open-sp")$("#q").value="";renderBan();if(a==="open-sp"){const t=document.querySelector(".prod.open");t&&t.scrollIntoView({block:"start",behavior:"smooth"})}}
+  else if(a==="cat"){const c=el.dataset.c;setCat(curCat===c?null:c);openSp=null;renderBan()}
+  else if(a==="toggle-sp"||a==="open-sp"){const sp=el.dataset.sp;openSp=(a==="toggle-sp"&&openSp===sp)?null:sp;if(a==="open-sp"){$("#q").value="";setCat(catOf(sp))}renderBan();if(a==="open-sp"){const t=[...document.querySelectorAll(".prod.open")][0];t&&t.scrollIntoView({block:"start",behavior:"smooth"})}}
   else if(a==="pick"){openSheet({mode:"add",sp:el.dataset.sp,qc:el.dataset.qc,date:curDate})}
-  else if(a==="edit-sale"){const s=((days[curDate]||{}).sales||[]).find(x=>x.id===el.dataset.id);if(s)openSheet({mode:"edit",sp:s.sp,qc:s.qc,date:curDate,id:s.id})}
+  else if(a==="edit-sale"){const s=(days[curDate].sales||[]).find(x=>x.id===el.dataset.id);if(s)openSheet({mode:"edit",sp:s.sp,qc:s.qc,date:curDate,id:s.id})}
   else if(a==="sh-close"){closeSheet()}
   else if(a==="sh-save"){saveSheet()}
   else if(a==="sh-del"){deleteSale()}
+  else if(a==="del-sale"){askDelete(curDate,el.dataset.id)}
+  else if(a==="pin-ok"){confirmPin()}
+  else if(a==="pin-cancel"){closePin()}
+  else if(a==="undo-del"){undoDelete()}
+  else if(a==="lock-now"){lockNow()}
   else if(a==="sl-dec"){$("#f-sl").value=Math.max(1,N($("#f-sl").value)-1);updatePreview()}
   else if(a==="sl-inc"){$("#f-sl").value=N($("#f-sl").value)+1;updatePreview()}
   else if(a==="yr-prev"){year--;selMonth=0;renderThongKe()}
@@ -489,37 +808,48 @@ document.addEventListener("click",e=>{
     if(r==="week")f=addDays(t,-6);else if(r==="month")f=t.slice(0,8)+"01";else if(r==="prev"){const d=parseDs(t.slice(0,8)+"01");d.setDate(0);to=ds(d);f=to.slice(0,8)+"01"}else if(r==="all"){f="";to=""}
     $("#ex-from").value=f;$("#ex-to").value=to;$("#ex-box").hidden=true;renderExport()}
   else if(a==="ex-xlsx"){doXlsx(false)}
-  else if(a==="full-export"){doXlsx(true)}
   else if(a==="ex-copy"){doCopy()}
   else if(a==="cat-open"){catOpen=catOpen===el.dataset.k?null:el.dataset.k;renderCatalog()}
   else if(a==="cat-save"){saveCatPrice(el.dataset.k)}
   else if(a==="cat-reset"){resetCatPrice(el.dataset.k)}
   else if(a==="np-add"){addProduct()}
-  else if(a==="backup"){backup()}
-  else if(a==="restore-ok"){doRestore()}
-  else if(a==="restore-cancel"){pendingRestore=null;$("#restore-confirm").hidden=true;dataMsg("Đã hủy khôi phục.")}
+  else if(a==="von-copy"){copyVon()}
+  else if(a==="kh"){setKh(el.dataset.kh)}
+  else if(a==="dper"){dashP=el.dataset.p;lsSet("sbh.dashP",dashP);renderDash()}
+  else if(a==="imp-apply"){applyImport()}
+  else if(a==="imp-cancel"){imp=null;renderImport()}
+  else if(a==="backup"){saveBackup()}
+  else if(a==="rs-yes"){applyBackup()}
+  else if(a==="rs-no"){rsData=null;$("#rs-ask").hidden=true}
+  else if(a==="resync"){if(store.mode==="db"){for(const d of Object.keys(days))store.pending.add(d);if(cat.updatedAt)store.pending.add("catalog");saveLocal();flushAll();setStatus()}doXlsx(true)}
 });
 $("#metric").addEventListener("click",e=>{const b=e.target.closest("button[data-m]");if(!b)return;metric=b.dataset.m;renderThongKe()});
-$("#q").addEventListener("input",()=>{renderPlist();$("#fav-wrap").hidden=!!$("#q").value.trim()});
+$("#q").addEventListener("input",()=>{renderPlist();$("#fav-wrap").hidden=!!$("#q").value.trim()||!!curCat});
 $("#cq").addEventListener("input",()=>{catOpen=null;renderCatalog()});
+$("#imp-file").addEventListener("change",onImpFile);
 for(const id of ["ban-date-in","ngay-date-in"])$("#"+id).addEventListener("change",e=>{if(e.target.value){saveNote();curDate=e.target.value;renderAll()}});
-for(const id of ["f-sl","f-gb","f-gt","f-date"])$("#"+id).addEventListener("input",updatePreview);
+for(const id of ["f-sl","f-gb","f-gt","f-qc","f-date"])$("#"+id).addEventListener("input",updatePreview);
 $("#f-qc").addEventListener("change",()=>{const it=findItem(edit.sp,$("#f-qc").value);if(it)$("#f-gb").value=priceAt(it,$("#f-date").value||curDate).gb;updatePreview()});
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#sheet").hidden)closeSheet()});
-$("#day-note").addEventListener("input",()=>{noteDirty=true;noteDate=noteDate||curDate;$("#note-st").textContent="Đang gõ…";clearTimeout(noteTimer);noteTimer=setTimeout(saveNote,800)});
+$("#von-prev").addEventListener("input",()=>renderVon((days[curDate]||{}).sales||[]));
+$("#pin").addEventListener("click",e=>{if(e.target.id==="pin")closePin()});
+$("#pin-in").addEventListener("keydown",e=>{if(e.key==="Enter")confirmPin()});
+$("#pin-in").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"");$("#pin-err").textContent="";if(v.length>=6)confirmPin()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("#pin").hidden)closePin();else if(!$("#sheet").hidden)closeSheet()}});
+$("#day-note").addEventListener("input",()=>{noteDirty=true;noteDate=noteDate||curDate;$("#note-st").textContent="Đang gõ…";clearTimeout(noteTimer);noteTimer=setTimeout(saveNote,900)});
 $("#day-note").addEventListener("blur",saveNote);
 for(const id of ["ex-from","ex-to"])$("#"+id).addEventListener("change",()=>{$("#ex-box").hidden=true;renderExport()});
 $("#ps-sp").addEventListener("change",()=>{$("#ps-qc").value="";renderProdStat()});
 $("#ps-qc").addEventListener("change",renderProdStat);
-let lastDay=today();
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveNote();else{const t=today();if(t!==lastDay){if(curDate===lastDay)curDate=t;lastDay=t;renderAll()}}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveNote();else{const t=today();if(t!==renderAll._day){if(curDate===renderAll._day)curDate=t;renderAll._day=t;renderAll()}}});
+
+window.sbhStatus=setStatus;
+for(const id of ["rs-file1","rs-file2"])$("#"+id).addEventListener("change",pickBackup);
 
 /* ---------- start ---------- */
-(async()=>{
-  {const t=today();$("#ex-from").value=t.slice(0,8)+"01";$("#ex-to").value=t}
-  await loadAll();
-  renderAll();
-  if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
-})();
-})();
+loadLocal();
+{const t=today();$("#ex-from").value=t.slice(0,8)+"01";$("#ex-to").value=t;renderAll._day=t}
+if(!location.hash){try{history.replaceState(null,"","#ban")}catch(e){}}
+renderAll();setStatus();
+connect();
+};

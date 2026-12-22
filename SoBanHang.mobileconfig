@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+			<key>Icon</key>
+			<data>
+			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
+			</data>
+			<key>IgnoreManifestScope</key>
+			<false/>
+			<key>IsRemovable</key>
+			<true/>
+			<key>Label</key>
+			<string>Sổ Bán Hàng</string>
+			<key>PayloadDescription</key>
+			<string>Thêm biểu tượng Sổ Bán Hàng ra màn hình chính</string>
+			<key>PayloadDisplayName</key>
+			<string>Sổ Bán Hàng</string>
+			<key>PayloadIdentifier</key>
+			<string>com.khonoithatmt.sobanhang.webclip</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadUUID</key>
+			<string>38BB1EF7-E235-541B-9A03-011442FD98FD</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Precomposed</key>
+			<true/>
+			<key>URL</key>
+			<string>https://manhtuong7194-art.github.io/so-ban-hang/</string>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Cài biểu tượng app Sổ Bán Hàng, mở toàn màn hình. Hồ sơ này chỉ thêm một biểu tượng, không thay đổi cài đặt nào khác của iPhone.</string>
+	<key>PayloadDisplayName</key>
+	<string>Sổ Bán Hàng</string>
+	<key>PayloadIdentifier</key>
+	<string>com.khonoithatmt.sobanhang</string>
+	<key>PayloadOrganization</key>
+	<string>KHO NỘI THẤT MT</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>9AC0C136-F98D-5653-8792-BAAB191DD94C</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
