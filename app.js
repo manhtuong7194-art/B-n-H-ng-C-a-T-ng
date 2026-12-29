@@ -459,14 +459,19 @@ function saveNote(){
 
 /* ---------- GHI ĐƠN GIAO: soạn đơn gửi shiper, lưu theo ngày trong days[ngày].ship ---------- */
 const KHO=["Nhi","Lê Thạch","Đoàn Hữu Trưng","Hoàng Văn Thái","Trần Cao Vân","Bắc Sơn","Tú Quỳ","Nhà Con"];
-const donNew=()=>({id:"",date:"",n:"",items:[{ten:""}],picks:[],kh:"moi",kho:"",dc:"",map:"",sdt:"",thu:"",note:""});
-let don=donNew(),donCat="",donDel="",donDelT=null;
-try{const o=JSON.parse(lsGet("sbh.don")||"null");if(o&&Array.isArray(o.items))don={...donNew(),...o,items:donLines(o.items)}}catch(e){}
-function donLines(l){const r=(l||[]).filter(x=>!x.auto).map(x=>({ten:(x.sl?x.sl+" ":"")+(x.ten||"")}));return r.length?r:[{ten:""}]}   // mỗi ô là một món gõ tay
+const donNew=()=>({id:"",date:"",n:"",items:[{ten:"",ps:[]}],kh:"moi",kho:"",dc:"",map:"",sdt:"",thu:"",note:""});
+let donOpen=-1,don=donNew(),donCat="",donDel="",donDelT=null;
+try{const o=JSON.parse(lsGet("sbh.don")||"null");if(o&&Array.isArray(o.items))don={...donNew(),...o,items:donLines(o.items,o.picks)};delete don.picks}catch(e){}
+/* mỗi dòng: ten = chữ gửi shiper, ps = sản phẩm trong danh mục của dòng đó để ghi doanh thu */
+function donLines(l,more){
+  const r=(l||[]).map(x=>({ten:x.auto?"":(x.sl?x.sl+" ":"")+(x.ten||""),ps:x.ps||[]}));if(!r.length)r.push({ten:"",ps:[]});
+  (more||[]).forEach((p,i)=>r[Math.min(i,r.length-1)].ps.push(p));return r;
+}
 function saleAt(id){for(const d of Object.keys(days)){const s=(days[d].sales||[]).find(x=>x.id===id);if(s)return {d,s}}return null}
-const donPicks=()=>don.picks.filter(p=>!p.sid||saleAt(p.sid));   // món đã ghi doanh thu mà bị xóa ở Tổng kết thì bỏ qua
+const alive=l=>(l||[]).filter(p=>!p.sid||saleAt(p.sid));        // món đã ghi doanh thu mà bị xóa ở Tổng kết thì bỏ qua
+const donPicks=()=>don.items.flatMap(x=>alive(x.ps));
 const pickTen=p=>one(p.sp+(/^\(không ghi/.test(p.qc)?"":" "+p.qc));
-const donItemsOut=()=>{const t=don.items.filter(x=>one(x.ten)).map(x=>({ten:one(x.ten)}));return t.length?t:donPicks().map(p=>({sl:N(p.sl)||1,ten:pickTen(p),auto:1}))};
+const donItemsOut=()=>don.items.map(x=>{const t=one(x.ten),l=alive(x.ps);return t?{ten:t,ps:l}:l.length?{ten:l.map(p=>fmtK(N(p.sl)||1)+" "+pickTen(p)).join(" + "),auto:1,ps:l}:null}).filter(Boolean);
 const donDraft=()=>lsSet("sbh.don",JSON.stringify(don));
 const shipOf=d=>((days[d]||{}).ship||[]).slice().sort((a,b)=>N(a.n)-N(b.n)||N(a.t)-N(b.t));
 const donDate=()=>don.id?don.date:curDate;
@@ -492,15 +497,16 @@ function donFill(){                                      // đưa đơn đang so
   donItems();donKho();donPrev();
 }
 function donItems(){
-  $("#don-items").innerHTML=don.items.map((x,i)=>`<div class="ditem"><textarea class="field" rows="1" data-di="${i}" enterkeyhint="next" aria-label="Món ${i+1}" placeholder="${i?"Món tiếp theo…":"Ví dụ: 1 bàn chữ K chân trắng, mặt xám"}">${esc(x.ten)}</textarea>${don.items.length>1?`<button class="icon-btn" data-act="don-rm" data-i="${i}" aria-label="Bỏ ô ${i+1}">✕</button>`:""}</div>`).join("");
+  const w=$("#don-pickw"),f=$("#v-don .dform");w.hidden=true;f.append(w);
+  $("#don-items").innerHTML=don.items.map((x,i)=>{const n=alive(x.ps).length;return `<div class="ditem"><div class="dtx"><textarea class="field" rows="1" data-di="${i}" enterkeyhint="next" aria-label="Món ${i+1}" placeholder="${i?"Món tiếp theo…":"Ví dụ: 1 bàn chữ K trắng"}">${esc(x.ten)}</textarea>${don.items.length>1?`<button class="dx" data-act="don-rm" data-i="${i}" aria-label="Bỏ món ${i+1}">✕</button>`:""}</div><button class="drv${n?" on":""}" type="button" data-act="don-rev" data-i="${i}" aria-expanded="${donOpen===i}" aria-label="Chọn sản phẩm ghi doanh thu cho món ${i+1}"><b>${n?"✓":"+"}</b>Doanh thu</button></div><div class="dps" data-ps="${i}"></div>`}).join("");
   for(const t of document.querySelectorAll("#don-items textarea"))donGrow(t);
   donPicksView();
+  if(donOpen>=0&&don.items[donOpen]){w.hidden=false;$(`#don-items [data-ps="${donOpen}"]`).after(w)}
 }
 function donGrow(t){t.style.height="auto";if(t.scrollHeight)t.style.height=t.scrollHeight+2+"px"}
 function donPicksView(){
-  const l=donPicks();
-  $("#don-picks").innerHTML=l.map(p=>{const i=don.picks.indexOf(p);return `<div class="dpick"><div class="row between"><span><b>${esc(p.sp)}</b><br><span class="small muted">${esc(p.qc)}</span></span><button class="icon-btn" data-act="don-prm" data-i="${i}" aria-label="Bỏ ${esc(p.sp)}">✕</button></div><div class="grid2"><label class="lab">Số lượng<input class="field num" data-dp="${i}" data-k="sl" type="number" inputmode="numeric" min="1" step="1" value="${esc(p.sl)}"></label><label class="lab">Giá bán (nghìn đồng)<input class="field num" data-dp="${i}" data-k="gia" type="number" inputmode="decimal" min="0" step="any" value="${esc(p.gia)}"></label></div></div>`}).join("");
-  $("#don-kh").hidden=!l.length;
+  don.items.forEach((x,i)=>{$(`#don-items [data-ps="${i}"]`).innerHTML=(x.ps||[]).map((p,j)=>p.sid&&!saleAt(p.sid)?"":`<div class="dpick"><div class="row between"><span><b>${esc(p.sp)}</b><br><span class="small muted">${esc(p.qc)}</span></span><button class="icon-btn" data-act="don-prm" data-i="${i}" data-j="${j}" aria-label="Bỏ ${esc(p.sp)} khỏi doanh thu">✕</button></div><div class="grid2"><label class="lab">Số lượng<input class="field num" data-dp="${i}" data-j="${j}" data-k="sl" type="number" inputmode="numeric" min="1" step="1" value="${esc(p.sl)}"></label><label class="lab">Giá bán (nghìn đồng)<input class="field num" data-dp="${i}" data-j="${j}" data-k="gia" type="number" inputmode="decimal" min="0" step="any" value="${esc(p.gia)}"></label></div></div>`).join("")});
+  $("#don-kh").hidden=!donPicks().length;
   for(const b of document.querySelectorAll("#don-kh button"))b.setAttribute("aria-pressed",String(b.dataset.v===don.kh));
   donSum();
 }
@@ -512,7 +518,7 @@ function donPick(){
   const el=$("#don-list");if(!q&&!donCat){el.innerHTML="";el.hidden=true;return}
   const w=q.split(/\s+/),l=items().filter(it=>(!donCat||catOf(it.sp)===donCat)&&(!q||w.every(x=>norm(it.sp+" "+it.qc).includes(x))));
   el.hidden=false;let last="";
-  el.innerHTML=l.length?l.map(it=>{const h=it.sp!==last?`<div class="dsp">${sttHtml(it.sp)}${esc(it.sp)}</div>`:"";last=it.sp;return h+`<button type="button" data-act="don-add" data-sp="${esc(it.sp)}" data-qc="${esc(it.qc)}">${esc(it.qc)}<span>+ Chọn</span></button>`}).join(""):`<div class="small muted" style="padding:12px">Không tìm thấy trong danh mục. Bạn cứ gõ vào ô món ở trên, chọn sản phẩm sau cũng được.</div>`;
+  el.innerHTML=l.length?l.map(it=>{const h=it.sp!==last?`<div class="dsp">${sttHtml(it.sp)}${esc(it.sp)}</div>`:"";last=it.sp;return h+`<button type="button" data-act="don-add" data-sp="${esc(it.sp)}" data-qc="${esc(it.qc)}">${esc(it.qc)}<span>+ Chọn</span></button>`}).join(""):`<div class="small muted" style="padding:12px">Không tìm thấy trong danh mục. Bạn cứ gửi shiper trước, chọn sản phẩm sau cũng được.</div>`;
 }
 function donPrev(){
   const out=donItemsOut(),has=!!out.length;$("#don-prev").textContent=donText({...don,items:out});$("#don-prev-w").hidden=!has;
@@ -530,7 +536,7 @@ function renderDon(){
   $("#don-date-sub").textContent=curDate===today()?"hôm nay":"không phải hôm nay";
   if(don.auto&&!don.id&&don.day!==curDate+shipOf(curDate).length){don.n="";don.day=curDate+shipOf(curDate).length}
   if(!$("#v-don").contains(document.activeElement)||!/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))donFill();else donPrev();
-  if(don.picks.some(p=>p.sid&&!saleAt(p.sid)))donPicksView();
+  if(don.items.some(x=>(x.ps||[]).some(p=>p.sid&&!saleAt(p.sid))))donItems();
   donPick();
   const l=shipOf(curDate);$("#don-lh").textContent=l.length?`Đơn đã lưu (${l.length})`:"Đơn đã lưu";
   $("#don-saved").innerHTML=l.length?l.map(o=>`<div class="card dcard"><div class="dtext">${esc(donText(o))}</div>${donRev(o)}<div class="row"><button class="btn primary" data-act="don-copy" data-id="${esc(o.id)}">Sao chép</button><button class="btn" data-act="don-edit" data-id="${esc(o.id)}">Sửa</button><button class="btn danger${donDel===o.id?" armed":""}" data-act="don-del" data-id="${esc(o.id)}">${donDel===o.id?"Bấm lần nữa":"Xóa"}</button></div></div>`).join(""):`<div class="empty">Chưa có đơn nào ngày này.</div>`;
@@ -545,10 +551,10 @@ function donCopy(t,ok){
   $("#don-box").hidden=true;
   try{navigator.clipboard.writeText(t).then(()=>toast(ok),bad)}catch(e){bad()}
 }
-function donReset(){don=donNew();donCat="";$("#don-q").value="";donDraft();donFill();donPick()}
+function donReset(){don=donNew();donOpen=-1;donCat="";$("#don-q").value="";donDraft();donFill();donPick()}
 function donSave(){
-  const items=donItemsOut(),picks=donPicks();
-  if(!items.length){toast("Gõ tên món cần giao");const t=$("#don-items textarea");if(t)t.focus();return}
+  const lines=donItemsOut(),picks=donPicks();
+  if(!lines.length){toast("Gõ tên món cần giao");const t=$("#don-items textarea");if(t)t.focus();return}
   if(!one(don.n)){toast("Nhập số thứ tự đơn");$("#don-n").focus();return}
   if(picks.some(p=>!(N(p.sl)>0))){toast("Số lượng phải lớn hơn 0");return}
   if(picks.some(p=>String(p.gia)===""||!(N(p.gia)>=0))){toast("Nhập giá bán của sản phẩm");return}
@@ -561,6 +567,7 @@ function donSave(){
       const nx={...s,sl,gbtt:gia!==N(s.gb)?gia:null,kh:don.khSet?don.kh:s.kh,t:now};days[x.d].sales=days[x.d].sales.map(y=>y.id===s.id?nx:y);touch.add(x.d)}
     else{const it=findItem(p.sp,p.qc),pr=it?priceAt(it,d):{gn:0,gb:gia};p.sid=uid();add+=sl*gia;
       days[d].sales=[...(days[d].sales||[]),{id:p.sid,sp:p.sp,qc:p.qc,sl,gn:pr.gn,gb:pr.gb,gbtt:gia!==N(pr.gb)?gia:null,gt:0,note:"",kh:don.kh||null,t:now}]}}
+  const items=lines.map(x=>({ten:x.ten,...(x.auto?{auto:1}:{}),sids:x.ps.map(p=>p.sid)}));
   const o={id:don.id||uid(),n:one(don.n),items,sids:[...new Set([...((old&&old.sids)||[]),...picks.map(p=>p.sid)])],kho:don.kho,dc:one(don.dc),map:one(don.map),sdt:one(don.sdt),thu:one(don.thu),note:String(don.note||"").trim(),at:(old&&old.at)||now,t:now};
   days[d].ship=[...(days[d].ship||[]).filter(x=>x.id!==o.id),o];
   for(const x of touch){days[x].updatedAt=Math.max(now,N(days[x].updatedAt)+1);persist(x)}
@@ -568,26 +575,33 @@ function donSave(){
   donCopy(donText(o),`Đã lưu đơn ${o.n} và sao chép`+(add?`. Doanh thu +${vnd(add)}`:""));donReset();renderDon();
 }
 function donEdit(o){
-  const l=(o.sids||[]).map(saleAt).filter(Boolean).map(x=>x.s);
-  don={...donNew(),...JSON.parse(JSON.stringify(o)),date:curDate,items:donLines(o.items),kh:(l[0]&&l[0].kh)||"moi",picks:l.map(s=>({sid:s.id,sp:s.sp,qc:s.qc,sl:s.sl,gia:s.gbtt!=null?s.gbtt:s.gb}))};
-  donDraft();donFill();
+  const P=id=>{const x=saleAt(id);return x&&{sid:x.s.id,sp:x.s.sp,qc:x.s.qc,sl:x.s.sl,gia:x.s.gbtt!=null?x.s.gbtt:x.s.gb}},ps=l=>(l||[]).map(P).filter(Boolean);
+  const its=(o.items||[]).map(x=>({...x,ps:ps(x.sids)})),had=new Set(its.flatMap(x=>x.ps.map(p=>p.sid))),k=(o.sids||[]).map(saleAt).find(Boolean);
+  don={...donNew(),...JSON.parse(JSON.stringify(o)),date:curDate,items:donLines(its,ps(o.sids).filter(p=>!had.has(p.sid))),kh:(k&&k.s.kh)||"moi"};
+  donOpen=-1;donDraft();donFill();
+}
+/* mở danh mục cho dòng i, đoán sẵn nhóm theo chữ đã gõ: "1 bàn chữ K" -> nhóm Bàn */
+function donOpenAt(i){
+  donOpen=i;$("#don-q").value="";const w=norm(don.items[i].ten).split(/[^a-z0-9]+/);donCat=(CATS.find(c=>c[0]!=="khac"&&w.includes(c[0]))||[""])[0];
+  donItems();donPick();$("#don-list").scrollTop=0;
 }
 function donAct(a,el){
   const id=el.dataset.id,o=id&&shipOf(curDate).find(x=>x.id===id);
   if(a==="don-kho"){don.kho=don.kho===el.dataset.v?"":el.dataset.v;donKho()}
   else if(a==="don-cat"){donCat=donCat===el.dataset.c?"":el.dataset.c;$("#don-list").scrollTop=0;donPick();return}
-  else if(a==="don-add"){const {sp,qc}=el.dataset,it=findItem(sp,qc),h=don.picks.find(p=>!p.sid&&p.sp===sp&&p.qc===qc);
-    if(h)h.sl=N(h.sl)+1;else don.picks.push({sp,qc,sl:1,gia:it?priceAt(it,donDate()).gb:0});
-    donCat="";$("#don-q").value="";donPicksView();donPick();toast("Đã chọn "+sp)}
-  else if(a==="don-free"){don.items.push({ten:""});donItems();const t=document.querySelectorAll("#don-items textarea");t[t.length-1].focus()}
-  else if(a==="don-rm"){don.items.splice(+el.dataset.i,1);donItems()}
-  else if(a==="don-prm"){const p=don.picks[+el.dataset.i];if(!p)return;if(p.sid){const x=saleAt(p.sid);if(x)askDelete(x.d,p.sid);return}don.picks.splice(+el.dataset.i,1);donPicksView()}
+  else if(a==="don-rev"){const i=+el.dataset.i;if(donOpen===i){donOpen=-1;donItems()}else donOpenAt(i);return}
+  else if(a==="don-add"){const {sp,qc}=el.dataset,it=findItem(sp,qc),x=don.items[donOpen];if(!x)return;
+    const m=one(x.ten).match(/^(\d{1,3})\s+\D/);x.ps=[...alive(x.ps),{sp,qc,sl:m&&!alive(x.ps).length?+m[1]||1:1,gia:it?priceAt(it,donDate()).gb:0}];
+    donOpen=-1;donCat="";$("#don-q").value="";donItems()}
+  else if(a==="don-free"){don.items.push({ten:"",ps:[]});donOpen=-1;donItems();const t=document.querySelectorAll("#don-items textarea");t[t.length-1].focus()}
+  else if(a==="don-rm"){const x=don.items[+el.dataset.i];if(!x)return;if(alive(x.ps).some(p=>p.sid)){toast("Món này đã vào doanh thu. Bỏ sản phẩm bên dưới trước");return}don.items.splice(+el.dataset.i,1);donOpen=-1;donItems()}
+  else if(a==="don-prm"){const x=don.items[+el.dataset.i],p=x&&x.ps[+el.dataset.j];if(!p)return;if(p.sid){const q=saleAt(p.sid);if(q)askDelete(q.d,p.sid);return}x.ps.splice(+el.dataset.j,1);donItems()}
   else if(a==="don-kh"){don.kh=el.dataset.v;don.khSet=1;donPicksView()}
   else if(a==="don-ok"){donSave();return}
   else if(a==="don-clear"){donReset();return}
   else if(a==="don-copy"&&o){donCopy(donText(o),`Đã sao chép đơn ${o.n}`);return}
   else if(a==="don-edit"&&o){donEdit(o);window.scrollTo(0,0);return}
-  else if(a==="don-add-rev"&&o){donEdit(o);$("#don-pickw").scrollIntoView({block:"center"});return}
+  else if(a==="don-add-rev"&&o){donEdit(o);const i=don.items.findIndex(x=>!alive(x.ps).length);if(i>=0)donOpenAt(i);$("#don-h").scrollIntoView({block:"center"});return}
   else if(a==="don-del"&&o){clearTimeout(donDelT);
     if(donDel!==id){donDel=id;donDelT=setTimeout(()=>{donDel="";if(view()==="don")renderDon()},4000);renderDon();return}
     donDel="";const d=days[curDate];d.ship=(d.ship||[]).filter(x=>x.id!==id);d.updatedAt=Math.max(Date.now(),N(d.updatedAt)+1);persist(curDate);if(don.id===id)donReset();toast(`Đã xóa đơn ${o.n}`+((o.sids||[]).some(saleAt)?". Doanh thu vẫn giữ ở Tổng kết":""));renderDon();return}
@@ -597,7 +611,7 @@ $("#v-don").addEventListener("input",e=>{const i=e.target,f=i.dataset.df;
   if(i.id==="don-q"){donPick();return}
   if(f){don[f]=i.value;if(f==="n")delete don.auto}
   else if(i.dataset.di!=null&&don.items[+i.dataset.di]){don.items[+i.dataset.di].ten=i.value;donGrow(i)}
-  else if(i.dataset.dp!=null&&don.picks[+i.dataset.dp]){don.picks[+i.dataset.dp][i.dataset.k]=i.value;donSum()}
+  else if(i.dataset.dp!=null&&don.items[+i.dataset.dp]&&don.items[+i.dataset.dp].ps[+i.dataset.j]){don.items[+i.dataset.dp].ps[+i.dataset.j][i.dataset.k]=i.value;donSum()}
   else return;
   donDraft();donPrev()});
 $("#v-don").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing&&e.target.dataset.di!=null){e.preventDefault();const t=document.querySelectorAll("#don-items textarea"),n=t[+e.target.dataset.di+1];if(n)n.focus();else if(e.target.value.trim())donAct("don-free",e.target)}});

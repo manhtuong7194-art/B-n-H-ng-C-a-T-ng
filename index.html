@@ -289,8 +289,11 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
 .dform,.dform>div,#don-saved{display:flex;flex-direction:column;gap:14px}.dform>div{gap:8px}.dform>.row{flex-direction:row}.dform .lab{margin:0}
 .dform>.dnum{flex-direction:row;align-items:center}.dnum .field{width:84px;text-align:center;font-weight:700}
 #don-items{display:flex;flex-direction:column;gap:8px}#don-items:empty{display:none}
-.ditem{display:flex;gap:8px;align-items:flex-start}.ditem textarea.field{flex:1;min-width:0;min-height:48px;resize:none;overflow:hidden}
-#don-picks{display:flex;flex-direction:column;gap:8px}#don-picks:empty{display:none}.dpick{border:1px solid var(--accent);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}.dpick .field{margin-top:4px}
+.ditem{display:flex;gap:8px;align-items:stretch}.dtx{position:relative;flex:1;min-width:0}.dtx textarea.field{display:block;min-height:52px;resize:none;overflow:hidden;padding-right:36px;padding-top:13px}
+.dx{position:absolute;right:0;top:0;width:36px;height:52px;border:0;background:none;color:var(--muted);font-size:14px}
+.drv{flex:none;width:78px;min-height:52px;border:1px dashed var(--accent);border-radius:10px;background:none;color:var(--accent);font-size:12px;font-weight:600;line-height:1.2;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center}.drv b{font-size:17px;line-height:1}.drv.on{border-style:solid;background:var(--accent-soft)}.drv[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink)}
+.dps{display:flex;flex-direction:column;gap:8px}.dps:empty{display:none}.dpick{border:1px solid var(--accent);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}.dpick .field{margin-top:4px}
+#don-pickw:not([hidden]){display:flex;flex-direction:column;gap:8px;border:1px solid var(--accent);border-radius:10px;padding:10px}
 #don-cats button[aria-pressed="true"],#don-kho button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#don-kho button{min-height:44px;padding-inline:14px}
 .dlist{max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;overscroll-behavior:contain}
 .dlist .dsp{position:sticky;top:0;background:var(--surface-2);padding:8px 12px;font-weight:700;font-size:13px}
@@ -299,6 +302,7 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
 .dcard{display:flex;flex-direction:column;gap:10px}.dcard .btn{flex:1}
 .dform div.lab{font-size:13px;font-weight:600;color:var(--muted)}.dform .btn,.dcard .btn{white-space:nowrap}.dform>.row .btn:not(.block){flex:none}.dcard .btn{padding-inline:8px}
 nav.tabs a{text-align:center;line-height:1.25}@media (max-width:480px){nav.tabs a{font-size:10px;letter-spacing:-.01em}}
+#toast{pointer-events:none}#toast button{pointer-events:auto}
 /* ---------- XU HƯỚNG TỪ KHÓA ---------- */
 :root{--x0:#1E6B5C;--x1:#C2412D;--x2:#3B6FB6;--x3:#B7861B}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--x0:#4FB39B;--x1:#F07A63;--x2:#7FA9E8;--x3:#E8B84A}}
@@ -345,19 +349,8 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
         <div class="lab">Vận chuyển món nào</div>
         <div id="don-items"></div>
         <button class="btn block" type="button" data-act="don-free">+ Thêm món</button>
-      </div>
-      <div id="don-pickw">
-        <div class="lab">Sản phẩm trong danh mục, để ghi doanh thu</div>
-        <div class="small muted">Không bắt buộc. Có thể gửi shiper trước rồi bổ sung sau.</div>
-        <div id="don-picks"></div>
         <div class="seg" id="don-kh" role="group" aria-label="Loại khách" hidden><button type="button" data-act="don-kh" data-v="moi">Khách mới</button><button type="button" data-act="don-kh" data-v="cu">Khách cũ</button></div>
         <div class="small" id="don-sum" hidden></div>
-        <div class="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input class="field" id="don-q" type="search" placeholder="Tìm sản phẩm…" autocomplete="off" aria-label="Tìm sản phẩm để ghi doanh thu">
-        </div>
-        <div class="chips" id="don-cats" role="group" aria-label="Nhóm sản phẩm"></div>
-        <div class="dlist" id="don-list" hidden></div>
       </div>
       <div><div class="lab">Nhận tại kho</div><div class="chips" id="don-kho" role="group" aria-label="Kho nhận hàng"></div></div>
       <div><label class="lab" for="don-dc">Giao cho khách tại</label><input class="field" id="don-dc" data-df="dc" autocomplete="off" placeholder="Số nhà, đường, phường"></div>
@@ -368,7 +361,16 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
       <div id="don-prev-w" hidden><div class="lab">Đoạn gửi shiper</div><div class="dtext" id="don-prev"></div></div>
       <div class="small down" id="don-warn" role="status" hidden></div>
       <div class="row"><button class="btn" type="button" data-act="don-clear" id="don-clear">Xóa trắng</button><button class="btn primary block" type="button" data-act="don-ok" id="don-ok">Hoàn thành</button></div>
-      <div class="small muted">Bấm Hoàn thành: đơn được lưu và đoạn văn bản được sao chép, bạn dán vào Zalo. Sản phẩm đã chọn được ghi vào doanh thu, không cần ghi lại ở tab Bán hàng.</div>
+      <div class="small muted">Bấm Hoàn thành: đơn được lưu và đoạn văn bản được sao chép, bạn dán vào Zalo. Món nào có dấu ✓ Doanh thu thì được ghi vào doanh thu, không cần ghi lại ở tab Bán hàng.</div>
+      <div id="don-pickw" hidden>
+        <div class="lab">Chọn sản phẩm để ghi doanh thu</div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input class="field" id="don-q" type="search" placeholder="Tìm sản phẩm…" autocomplete="off" aria-label="Tìm sản phẩm để ghi doanh thu">
+        </div>
+        <div class="chips" id="don-cats" role="group" aria-label="Nhóm sản phẩm"></div>
+        <div class="dlist" id="don-list" hidden></div>
+      </div>
     </div>
     <textarea class="field copybox" id="don-box" readonly hidden aria-label="Đoạn văn bản để sao chép"></textarea>
     <h2 id="don-lh">Đơn đã lưu</h2>
