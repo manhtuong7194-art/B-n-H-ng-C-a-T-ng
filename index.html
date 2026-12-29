@@ -289,9 +289,10 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
 .dform,.dform>div,#don-saved{display:flex;flex-direction:column;gap:14px}.dform>div{gap:8px}.dform>.row{flex-direction:row}.dform .lab{margin:0}
 .dform>.dnum{flex-direction:row;align-items:center}.dnum .field{width:84px;text-align:center;font-weight:700}
 #don-items{display:flex;flex-direction:column;gap:8px}#don-items:empty{display:none}
-.ditem{display:flex;gap:8px;align-items:stretch}.dtx{position:relative;flex:1;min-width:0}.dtx textarea.field{display:block;min-height:52px;resize:none;overflow:hidden;padding-right:36px;padding-top:13px}
-.dx{position:absolute;right:0;top:0;width:36px;height:52px;border:0;background:none;color:var(--muted);font-size:14px}
-.drv{flex:none;width:78px;min-height:52px;border:1px dashed var(--accent);border-radius:10px;background:none;color:var(--accent);font-size:12px;font-weight:600;line-height:1.2;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center}.drv b{font-size:17px;line-height:1}.drv.on{border-style:solid;background:var(--accent-soft)}.drv[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink)}
+.ditem .dsl{flex:none;width:46px;min-height:52px;padding:4px;text-align:center;font-weight:700;-moz-appearance:textfield}.dsl::-webkit-inner-spin-button{display:none}
+.ditem{display:flex;gap:6px;align-items:stretch}.dtx{position:relative;flex:1;min-width:0}.dtx textarea.field{display:block;min-height:52px;resize:none;overflow:hidden;padding-right:30px;padding-left:10px;padding-top:13px}
+.dx{position:absolute;right:0;top:0;width:32px;height:52px;border:0;background:none;color:var(--muted);font-size:14px}
+.drv{flex:none;width:72px;min-height:52px;border:1px dashed var(--accent);border-radius:10px;background:none;color:var(--accent);font-size:12px;font-weight:600;line-height:1.2;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center}.drv b{font-size:17px;line-height:1}.drv.on{border-style:solid;background:var(--accent-soft)}.drv[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink)}
 .dps{display:flex;flex-direction:column;gap:8px}.dps:empty{display:none}.dpick{border:1px solid var(--accent);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}.dpick .field{margin-top:4px}
 #don-pickw:not([hidden]){display:flex;flex-direction:column;gap:8px;border:1px solid var(--accent);border-radius:10px;padding:10px}
 #don-cats button[aria-pressed="true"],#don-kho button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#don-kho button{min-height:44px;padding-inline:14px}
@@ -346,7 +347,7 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
     <div class="card dform">
       <div class="dnum"><label class="lab" for="don-n">Đơn số</label><input class="field num" id="don-n" data-df="n" inputmode="numeric" autocomplete="off"></div>
       <div>
-        <div class="lab">Vận chuyển món nào</div>
+        <div class="lab">Số lượng · Vận chuyển món nào</div>
         <div id="don-items"></div>
         <button class="btn block" type="button" data-act="don-free">+ Thêm món</button>
         <div class="seg" id="don-kh" role="group" aria-label="Loại khách" hidden><button type="button" data-act="don-kh" data-v="moi">Khách mới</button><button type="button" data-act="don-kh" data-v="cu">Khách cũ</button></div>
