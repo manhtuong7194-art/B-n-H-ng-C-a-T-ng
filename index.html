@@ -207,7 +207,7 @@ table.t tr.tot td{font-weight:700;border-bottom:0}
 .note-status{font-size:12px;color:var(--muted)}
 .steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding-block:6px}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding-block:6px}
 nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:10px;text-decoration:none;color:var(--muted);font-size:11px;font-weight:600;min-height:48px}
 nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
 nav.tabs a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
@@ -285,6 +285,19 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
 @media (min-width:760px){.dk{grid-template-columns:repeat(4,minmax(0,1fr))}.dg{grid-template-columns:repeat(2,minmax(0,1fr))}.dstrip{grid-template-columns:repeat(5,minmax(0,1fr))}.dash{padding:20px}}
 @media (min-width:1060px){.dg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px)}to{transform:none}}}
+/* ---------- GHI ĐƠN GIAO ---------- */
+.dform,.dform>div,#don-saved{display:flex;flex-direction:column;gap:14px}.dform>div{gap:8px}.dform>.row{flex-direction:row}.dform .lab{margin:0}
+.dform>.dnum{flex-direction:row;align-items:center}.dnum .field{width:84px;text-align:center;font-weight:700}
+#don-items{display:flex;flex-direction:column;gap:8px}#don-items:empty{display:none}
+.ditem{display:grid;grid-template-columns:64px minmax(0,1fr) 44px;gap:8px;align-items:start}.ditem .field[type=number]{text-align:center;padding-inline:4px}.ditem textarea.field{min-height:60px;resize:vertical}
+#don-cats button[aria-pressed="true"],#don-kho button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#don-kho button{min-height:44px;padding-inline:14px}
+.dlist{max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;overscroll-behavior:contain}
+.dlist .dsp{position:sticky;top:0;background:var(--surface-2);padding:8px 12px;font-weight:700;font-size:13px}
+.dlist button{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line)}.dlist button span{color:var(--accent);font-weight:600;font-size:13px;white-space:nowrap}
+.dtext{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--accent-soft);border-radius:10px;padding:12px;line-height:1.55;-webkit-user-select:text;user-select:text}
+.dcard{display:flex;flex-direction:column;gap:10px}.dcard .btn{flex:1}
+.dform div.lab{font-size:13px;font-weight:600;color:var(--muted)}.dform .btn,.dcard .btn{white-space:nowrap}.dform>.row .btn:not(.block){flex:none}.dcard .btn{padding-inline:8px}
+nav.tabs a{text-align:center;line-height:1.25}@media (max-width:480px){nav.tabs a{font-size:10px;letter-spacing:-.01em}}
 /* ---------- XU HƯỚNG TỪ KHÓA ---------- */
 :root{--x0:#1E6B5C;--x1:#C2412D;--x2:#3B6FB6;--x3:#B7861B}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--x0:#4FB39B;--x1:#F07A63;--x2:#7FA9E8;--x3:#E8B84A}}
@@ -317,6 +330,43 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
 
 <main class="wrap">
   <!-- BÁN HÀNG -->
+  <!-- GHI ĐƠN GIAO -->
+  <section class="view" id="v-don" hidden>
+    <div class="datebar">
+      <button class="icon-btn" data-act="day-prev" aria-label="Ngày trước">‹</button>
+      <label class="d"><span id="don-date">—</span><span class="sub" id="don-date-sub">hôm nay</span><input type="date" id="don-date-in" aria-label="Chọn ngày giao"></label>
+      <button class="icon-btn" data-act="day-next" aria-label="Ngày sau">›</button>
+    </div>
+    <h2 id="don-h">Đơn mới</h2>
+    <div class="card dform">
+      <div class="dnum"><label class="lab" for="don-n">Đơn số</label><input class="field num" id="don-n" data-df="n" inputmode="numeric" autocomplete="off"></div>
+      <div>
+        <div class="lab">Vận chuyển món nào</div>
+        <div id="don-items"></div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input class="field" id="don-q" type="search" placeholder="Tìm món trong danh mục…" autocomplete="off" aria-label="Tìm món để giao">
+        </div>
+        <div class="chips" id="don-cats" role="group" aria-label="Nhóm sản phẩm"></div>
+        <div class="dlist" id="don-list" hidden></div>
+        <button class="btn block" type="button" data-act="don-free">Gõ tay món khác</button>
+      </div>
+      <div><div class="lab">Nhận tại kho</div><div class="chips" id="don-kho" role="group" aria-label="Kho nhận hàng"></div></div>
+      <div><label class="lab" for="don-dc">Giao cho khách tại</label><input class="field" id="don-dc" data-df="dc" autocomplete="off" placeholder="Số nhà, đường, phường"></div>
+      <div><label class="lab" for="don-map">Link định vị Google Maps</label><input class="field" id="don-map" data-df="map" type="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="Dán link vào đây"></div>
+      <div><label class="lab" for="don-sdt">Số điện thoại</label><input class="field num" id="don-sdt" data-df="sdt" type="tel" inputmode="tel" autocomplete="off"></div>
+      <div><label class="lab" for="don-thu">Thu tiền (nghìn đồng, gõ 500 là 500k)</label><input class="field num" id="don-thu" data-df="thu" inputmode="decimal" autocomplete="off"></div>
+      <div><label class="lab" for="don-note">Ghi chú</label><textarea class="field" id="don-note" data-df="note" rows="2" placeholder="Ví dụ: Sáng ni giao chú"></textarea></div>
+      <div id="don-prev-w" hidden><div class="lab">Đoạn gửi shiper</div><div class="dtext" id="don-prev"></div></div>
+      <div class="small down" id="don-warn" role="status" hidden></div>
+      <div class="row"><button class="btn" type="button" data-act="don-clear" id="don-clear">Xóa trắng</button><button class="btn primary block" type="button" data-act="don-ok" id="don-ok">Hoàn thành</button></div>
+      <div class="small muted">Bấm Hoàn thành: đơn được lưu và đoạn văn bản được sao chép, bạn dán vào Zalo. Đơn giao không tính vào doanh thu.</div>
+    </div>
+    <textarea class="field copybox" id="don-box" readonly hidden aria-label="Đoạn văn bản để sao chép"></textarea>
+    <h2 id="don-lh">Đơn đã lưu</h2>
+    <div id="don-saved"></div>
+  </section>
+
   <section class="view" id="v-ban">
     <div class="setup" id="setup" hidden>
       <b class="h">Đưa dữ liệu vào app</b>
@@ -552,6 +602,7 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
 </main>
 
 <nav class="tabs" aria-label="Chuyển màn hình"><div class="wrap">
+  <a href="#don" data-v="don"><svg viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 10h4l4 3.5V16h-8z"/><circle cx="7" cy="17.5" r="2"/><circle cx="18" cy="17.5" r="2"/></svg>Ghi đơn</a>
   <a href="#ban" data-v="ban"><svg viewBox="0 0 24 24"><path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7z"/><path d="M9 7a3 3 0 0 1 6 0"/><path d="M12 11v5M9.5 13.5h5"/></svg>Bán hàng</a>
   <a href="#ngay" data-v="ngay"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h4"/></svg>Tổng kết</a>
   <a href="#thong-ke" data-v="thong-ke"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></svg>Thống kê</a>

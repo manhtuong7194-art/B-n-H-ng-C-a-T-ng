@@ -142,7 +142,7 @@ function bodyFor(name){
   if(name==="catalog")return {kind:"catalog",extra:cat.extra,prices:cat.prices,updatedAt:cat.updatedAt};
   if(name==="catbase")return {kind:"catbase",rows:base.rows||[],file:base.file,updatedAt:base.updatedAt};
   const d=days[name]||{sales:[],note:"",updatedAt:Date.now()};
-  return {kind:"day",date:name,year:+name.slice(0,4),month:+name.slice(5,7),sales:d.sales,note:d.note||"",updatedAt:d.updatedAt};
+  return {kind:"day",date:name,year:+name.slice(0,4),month:+name.slice(5,7),sales:d.sales,ship:d.ship||[],note:d.note||"",updatedAt:d.updatedAt};
 }
 function stampOf(name){return name==="catalog"?cat.updatedAt:name==="catbase"?base.updatedAt:(days[name]&&days[name].updatedAt)}
 function persist(name){store.pending.add(name);saveLocal();flush(name);setStatus()}
@@ -169,7 +169,7 @@ function onServer(snap){
     const b=doc.data();if(!b)continue;
     if(b.kind==="day"&&typeof b.date==="string"){
       const loc=days[b.date];
-      if(!loc||N(b.updatedAt)>N(loc.updatedAt)){days[b.date]={sales:Array.isArray(b.sales)?b.sales:[],note:String(b.note||""),updatedAt:N(b.updatedAt)};store.pending.delete(b.date);changed=true;
+      if(!loc||N(b.updatedAt)>N(loc.updatedAt)){days[b.date]={sales:Array.isArray(b.sales)?b.sales:[],ship:Array.isArray(b.ship)?b.ship:(loc&&loc.ship)||[],note:String(b.note||""),updatedAt:N(b.updatedAt)};store.pending.delete(b.date);changed=true;
         if(migSales(days[b.date].sales)){days[b.date].updatedAt=Date.now();store.pending.add(b.date);flush(b.date)}}
     }else if(b.kind==="catbase"){
       if(N(b.updatedAt)>Math.max(CATVER,N(base.updatedAt))&&Array.isArray(b.rows)&&b.rows.length){base={rows:b.rows,file:String(b.file||""),updatedAt:N(b.updatedAt)};setBase(base.rows);invalidate();store.pending.delete("catbase");changed=true}
@@ -457,6 +457,107 @@ function saveNote(){
   days[dt].note=v;days[dt].updatedAt=Date.now();persist(dt);$("#note-st").textContent="Đã lưu ghi chú";
 }
 
+/* ---------- GHI ĐƠN GIAO: soạn đơn gửi shiper, lưu theo ngày trong days[ngày].ship ---------- */
+const KHO=["Nhi","Lê Thạch","Đoàn Hữu Trưng","Hoàng Văn Thái","Trần Cao Vân","Bắc Sơn","Tú Quỳ","Nhà Con"];
+const donNew=()=>({id:"",date:"",n:"",items:[],kho:"",dc:"",map:"",sdt:"",thu:"",note:""});
+let don=donNew(),donCat="",donDel="",donDelT=null;
+try{const o=JSON.parse(lsGet("sbh.don")||"null");if(o&&Array.isArray(o.items))don={...donNew(),...o}}catch(e){}
+const donDraft=()=>lsSet("sbh.don",JSON.stringify(don));
+const shipOf=d=>((days[d]||{}).ship||[]).slice().sort((a,b)=>N(a.n)-N(b.n)||N(a.t)-N(b.t));
+const donDate=()=>don.id?don.date:curDate;
+const one=s=>String(s??"").replace(/\s+/g," ").trim();
+function donThu(v){                                      // 500 → 500k; 500000 → 500k; có chữ thì giữ nguyên
+  const s=one(v);if(!s)return "";if(!/^[\d.,\s]+$/.test(s))return s;
+  let n=Number(s.replace(/[.,\s](?=\d{3}(?!\d))/g,"").replace(",","."));if(!Number.isFinite(n))return s;
+  if(n===0)return "0đ (không thu)";if(n>=50000)n/=1000;return fmtK(n)+"k";
+}
+function donText(o){
+  const it=(o.items||[]).filter(x=>one(x.ten)).map(x=>fmtK(x.sl)+" "+one(x.ten)).join(" + "),L=[`Thông tin đơn ${one(o.n)}: ${it}`];
+  if(o.kho)L.push("- Nhận tại kho "+o.kho);
+  if(one(o.dc)||one(o.map))L.push("- Giao cho khách tại: "+(one(o.dc)||"theo định vị"));
+  if(one(o.map))L.push("- Định vị: "+one(o.map));
+  if(one(o.sdt))L.push("- Sđt: "+one(o.sdt));
+  if(donThu(o.thu))L.push("- Thu tiền: "+donThu(o.thu));
+  if(String(o.note||"").trim())L.push("- "+String(o.note).trim());
+  return L.join("\n");
+}
+function donFill(){                                      // đưa đơn đang soạn lên ô nhập
+  if(!don.n&&!don.id){don.n=String(Math.max(0,...shipOf(curDate).map(x=>N(x.n)))+1);don.auto=1}
+  for(const i of document.querySelectorAll("#v-don [data-df]"))i.value=don[i.dataset.df]||"";
+  donItems();donKho();donPrev();
+}
+function donItems(){
+  $("#don-items").innerHTML=don.items.map((x,i)=>`<div class="ditem"><input class="field num" data-di="${i}" data-k="sl" type="number" inputmode="numeric" min="1" step="1" value="${esc(x.sl)}" aria-label="Số lượng món ${i+1}"><textarea class="field" rows="2" data-di="${i}" data-k="ten" aria-label="Tên món ${i+1}" placeholder="Tên món, màu sắc…">${esc(x.ten)}</textarea><button class="icon-btn" data-act="don-rm" data-i="${i}" aria-label="Bỏ món ${i+1}">✕</button></div>`).join("");
+}
+function donKho(){$("#don-kho").innerHTML=KHO.map(k=>`<button type="button" data-act="don-kho" data-v="${esc(k)}" aria-pressed="${don.kho===k}">${esc(k)}</button>`).join("")}
+function donPick(){
+  const q=norm($("#don-q").value.trim());
+  $("#don-cats").innerHTML=CATS.map(([k,l])=>`<button type="button" data-act="don-cat" data-c="${k}" aria-pressed="${donCat===k}">${esc(l)}</button>`).join("");
+  const el=$("#don-list");if(!q&&!donCat){el.innerHTML="";el.hidden=true;return}
+  const w=q.split(/\s+/),l=items().filter(it=>(!donCat||catOf(it.sp)===donCat)&&(!q||w.every(x=>norm(it.sp+" "+it.qc).includes(x))));
+  el.hidden=false;let last="";
+  el.innerHTML=l.length?l.map(it=>{const h=it.sp!==last?`<div class="dsp">${sttHtml(it.sp)}${esc(it.sp)}</div>`:"";last=it.sp;return h+`<button type="button" data-act="don-add" data-sp="${esc(it.sp)}" data-qc="${esc(it.qc)}">${esc(it.qc)}<span>+ Chọn</span></button>`}).join(""):`<div class="small muted" style="padding:12px">Không tìm thấy. Bấm “Gõ tay món khác” bên dưới.</div>`;
+}
+function donPrev(){
+  const has=don.items.some(x=>one(x.ten));$("#don-prev").textContent=donText(don);$("#don-prev-w").hidden=!has;
+  const m=[],d=String(don.sdt).replace(/\D/g,"");
+  if(d&&!(d.length===10&&d[0]==="0")&&!/^84\d{9}$/.test(d))m.push(`Số điện thoại đang có ${d.length} chữ số, xem lại giúp.`);
+  if(one(don.map)&&!/^https?:\/\/\S+$/.test(one(don.map)))m.push("Ô định vị chưa phải là một link, shiper sẽ không bấm được.");
+  if(shipOf(donDate()).some(x=>one(x.n)===one(don.n)&&x.id!==don.id))m.push(`Ngày này đã có đơn số ${one(don.n)}.`);
+  $("#don-warn").textContent=m.join(" ");$("#don-warn").hidden=!m.length;
+  $("#don-ok").textContent=don.id?"Lưu thay đổi và sao chép":"Hoàn thành";
+  $("#don-h").textContent=don.id?`Đang sửa đơn ${one(don.n)} (${viDate(don.date)})`:"Đơn mới";
+  $("#don-clear").textContent=don.id?"Hủy sửa":"Xóa trắng";
+}
+function renderDon(){
+  $("#don-date").textContent=viDate(curDate);$("#don-date-in").value=curDate;
+  $("#don-date-sub").textContent=curDate===today()?"hôm nay":"không phải hôm nay";
+  if(don.auto&&!don.id&&don.day!==curDate+shipOf(curDate).length){don.n="";don.day=curDate+shipOf(curDate).length}
+  if(!$("#v-don").contains(document.activeElement)||!/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))donFill();else donPrev();
+  donPick();
+  const l=shipOf(curDate);$("#don-lh").textContent=l.length?`Đơn đã lưu (${l.length})`:"Đơn đã lưu";
+  $("#don-saved").innerHTML=l.length?l.map(o=>`<div class="card dcard"><div class="dtext">${esc(donText(o))}</div><div class="row"><button class="btn primary" data-act="don-copy" data-id="${esc(o.id)}">Sao chép</button><button class="btn" data-act="don-edit" data-id="${esc(o.id)}">Sửa</button><button class="btn danger${donDel===o.id?" armed":""}" data-act="don-del" data-id="${esc(o.id)}">${donDel===o.id?"Bấm lần nữa":"Xóa"}</button></div></div>`).join(""):`<div class="empty">Chưa có đơn nào ngày này.</div>`;
+}
+function donCopy(t,ok){
+  const bad=()=>{const b=$("#don-box");b.value=t;b.hidden=false;b.focus();b.select();toast("Bấm giữ vào ô chữ, chọn Sao chép")};
+  $("#don-box").hidden=true;
+  try{navigator.clipboard.writeText(t).then(()=>toast(ok),bad)}catch(e){bad()}
+}
+function donReset(){don=donNew();donCat="";$("#don-q").value="";donDraft();donFill();donPick()}
+function donSave(){
+  if(!don.items.some(x=>one(x.ten))){toast("Chọn ít nhất một món");$("#don-q").focus();return}
+  if(!one(don.n)){toast("Nhập số thứ tự đơn");$("#don-n").focus();return}
+  if(don.items.some(x=>one(x.ten)&&!(N(x.sl)>0))){toast("Số lượng phải lớn hơn 0");return}
+  const d=donDate(),old=don.id&&shipOf(d).find(x=>x.id===don.id),now=Date.now();
+  const o={id:don.id||uid(),n:one(don.n),items:don.items.filter(x=>one(x.ten)).map(x=>({sl:N(x.sl),ten:one(x.ten)})),kho:don.kho,dc:one(don.dc),map:one(don.map),sdt:one(don.sdt),thu:one(don.thu),note:String(don.note||"").trim(),at:(old&&old.at)||now,t:now};
+  if(!days[d])days[d]={sales:[],note:"",updatedAt:0};
+  days[d].ship=[...(days[d].ship||[]).filter(x=>x.id!==o.id),o];days[d].updatedAt=Math.max(now,N(days[d].updatedAt)+1);persist(d);
+  if(document.activeElement)document.activeElement.blur();
+  donCopy(donText(o),`Đã lưu đơn ${o.n} và sao chép`);donReset();renderDon();
+}
+function donAct(a,el){
+  const id=el.dataset.id,o=id&&shipOf(curDate).find(x=>x.id===id);
+  if(a==="don-kho"){don.kho=don.kho===el.dataset.v?"":el.dataset.v;donKho()}
+  else if(a==="don-cat"){donCat=donCat===el.dataset.c?"":el.dataset.c;$("#don-list").scrollTop=0;donPick();return}
+  else if(a==="don-add"){const q=el.dataset.qc;don.items.push({sl:1,ten:one(el.dataset.sp+(/^\(không ghi/.test(q)?"":" "+q))});donCat="";$("#don-q").value="";donItems();donPick();toast("Đã thêm món. Sửa tên hoặc ghi màu ngay trong ô")}
+  else if(a==="don-free"){don.items.push({sl:1,ten:""});donItems();const t=document.querySelectorAll("#don-items textarea");t[t.length-1].focus()}
+  else if(a==="don-rm"){don.items.splice(+el.dataset.i,1);donItems()}
+  else if(a==="don-ok"){donSave();return}
+  else if(a==="don-clear"){donReset();return}
+  else if(a==="don-copy"&&o){donCopy(donText(o),`Đã sao chép đơn ${o.n}`);return}
+  else if(a==="don-edit"&&o){don={...donNew(),...JSON.parse(JSON.stringify(o)),date:curDate};donDraft();donFill();window.scrollTo(0,0);return}
+  else if(a==="don-del"&&o){clearTimeout(donDelT);
+    if(donDel!==id){donDel=id;donDelT=setTimeout(()=>{donDel="";if(view()==="don")renderDon()},4000);renderDon();return}
+    donDel="";const d=days[curDate];d.ship=(d.ship||[]).filter(x=>x.id!==id);d.updatedAt=Math.max(Date.now(),N(d.updatedAt)+1);persist(curDate);if(don.id===id)donReset();toast(`Đã xóa đơn ${o.n}`);renderDon();return}
+  donDraft();donPrev();
+}
+$("#v-don").addEventListener("input",e=>{const i=e.target,f=i.dataset.df;
+  if(i.id==="don-q"){donPick();return}
+  if(f){don[f]=i.value;if(f==="n")delete don.auto}
+  else if(i.dataset.di!=null&&don.items[+i.dataset.di])don.items[+i.dataset.di][i.dataset.k]=i.value;
+  else return;
+  donDraft();donPrev()});
+
 /* ---------- THỐNG KÊ ---------- */
 const val=(r)=>metric==="sl"?r.sl:metric==="dt"?r.dt:r.lai;
 const fmtMetric=v=>metric==="sl"?fmtN(v):vndShort(v);
@@ -728,7 +829,7 @@ function applyBackup(){
   const o=rsData;rsData=null;$("#rs-ask").hidden=true;if(!o)return;const now=Date.now();
   const b=Array.isArray(o.base)?o.base.map(r=>({s:r.sp,q:r.qc,n:r.gn0,b:r.gb0})):((o.base&&o.base.rows)||[]);
   const c=o.cat||{};const nd={};
-  for(const k of Object.keys(o.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const d=o.days[k]||{};nd[k]={sales:Array.isArray(d.sales)?d.sales:[],note:String(d.note||""),updatedAt:N(d.updatedAt)||now}}
+  for(const k of Object.keys(o.days)){if(!/^\d{4}-\d{2}-\d{2}$/.test(k))continue;const d=o.days[k]||{};nd[k]={sales:Array.isArray(d.sales)?d.sales:[],ship:Array.isArray(d.ship)?d.ship:[],note:String(d.note||""),updatedAt:N(d.updatedAt)||now}}
   if(b.length){base={rows:b,file:String((o.base&&o.base.file)||"file chuyển"),updatedAt:now};setBase(b)}
   cat={extra:Array.isArray(c.extra)?c.extra:[],prices:c.prices&&typeof c.prices==="object"?c.prices:{},vids:c.vids&&typeof c.vids==="object"?c.vids:cat.vids||{},updatedAt:now};
   for(const k of Object.keys(days))if(!nd[k])nd[k]={sales:[],note:"",updatedAt:now};
@@ -744,9 +845,9 @@ const isDay=n=>/^\d{4}-\d{2}-\d{2}$/.test(n);
 const emptyBody=n=>isDay(n)?{sales:[],note:""}:n==="catalog"?{extra:[],prices:{},vids:{}}:{rows:[],file:"",at:0};
 const byId=l=>{const o={};for(const s of l||[])o[s.id]=s;return o};
 const byKey=l=>{const o={};for(const e of l||[])o[key(e.sp,e.qc)]=e;return o};
-function canonBody(n,d){d=d||emptyBody(n);return isDay(n)?canonJ([byId(d.sales),d.note||""]):n==="catalog"?canonJ([byKey(d.extra),d.prices||{},d.vids||{}]):canonJ([d.rows||[],d.at||0])}
+function canonBody(n,d){d=d||emptyBody(n);return isDay(n)?canonJ([byId(d.sales),d.note||"",...((d.ship||[]).length?[byId(d.ship)]:[])]):n==="catalog"?canonJ([byKey(d.extra),d.prices||{},d.vids||{}]):canonJ([d.rows||[],d.at||0])}
 function localBody(n){
-  if(isDay(n))return days[n]?{sales:days[n].sales||[],note:days[n].note||""}:null;
+  if(isDay(n))return days[n]?{sales:days[n].sales||[],ship:days[n].ship||[],note:days[n].note||""}:null;
   if(n==="catalog")return cat.extra.length||Object.keys(cat.prices).length||cat.updatedAt?{extra:cat.extra,prices:cat.prices,vids:cat.vids||{}}:null;
   return base.rows&&base.rows.length?{rows:base.rows,file:base.file,at:base.updatedAt}:null;
 }
@@ -765,7 +866,7 @@ function mergeBody(n,S,L,R){
   if(isDay(n)){
     const sn=S.note||"",ln=L.note||"",rn=R.note||"";
     const note=ln===sn?rn:rn===sn||ln===rn?ln:!ln?rn:!rn?ln:rn+"\n"+ln;
-    return {sales:Object.values(mergeMap(byId(S.sales),byId(L.sales),byId(R.sales),(a,b)=>N(a.t)>N(b.t)?a:b)),note};
+    return {sales:Object.values(mergeMap(byId(S.sales),byId(L.sales),byId(R.sales),(a,b)=>N(a.t)>N(b.t)?a:b)),ship:Object.values(mergeMap(byId(S.ship),byId(L.ship),byId(R.ship),(a,b)=>N(a.t)>N(b.t)?a:b)),note};
   }
   if(n==="catalog")return {vids:mergeMap(S.vids||{},L.vids||{},R.vids||{},(a,b)=>N(a.at)>N(b.at)?a:b),extra:Object.values(mergeMap(byKey(S.extra),byKey(L.extra),byKey(R.extra),a=>a)),
     prices:mergeMap(S.prices||{},L.prices||{},R.prices||{},(a,b)=>{const m=new Map();for(const e of [...b,...a])m.set(e.from,e);return [...m.values()].sort((x,y)=>x.from<y.from?-1:1)})};
@@ -774,9 +875,10 @@ function mergeBody(n,S,L,R){
 }
 function takeRemote(n,R){
   const S=(sync.sh[n]||{}).d;if(n==="catalog"&&!R.vids&&S&&S.vids)R={...R,vids:S.vids};   // máy còn bản app cũ không biết mục video: giữ link lại
+  if(isDay(n)&&!R.ship&&S&&S.ship)R={...R,ship:S.ship};               // như trên, cho đơn giao
   const L=localBody(n)||S||emptyBody(n);const M=mergeBody(n,S,L,R);
   if(localBody(n)&&canonBody(n,M)===canonBody(n,L))return false;
-  if(isDay(n))days[n]={sales:M.sales,note:M.note,updatedAt:Date.now()};
+  if(isDay(n))days[n]={sales:M.sales,ship:M.ship,note:M.note,updatedAt:Date.now()};
   else if(n==="catalog")cat={extra:M.extra,prices:M.prices,vids:M.vids,updatedAt:Date.now()};
   else if(M.rows&&M.rows.length){base={rows:M.rows,file:String(M.file||""),updatedAt:N(M.at)};setBase(base.rows)}
   invalidate();return true;
@@ -835,7 +937,8 @@ function renderSync(){
   $("#sy-last").textContent=(sync.last?"Lần cuối: "+new Date(sync.last).toLocaleString("vi-VN"):"Chưa đồng bộ lần nào")+(n?` · ${n} phần chờ gửi`:"");
 }
 function syncStart(){
-  loadSync();if(!cat.vids){cat.vids=((sync.sh.catalog||{}).d||{}).vids||{};if(Object.keys(cat.vids).length){saveLocal();renderAll()}}renderSync();
+  loadSync();for(const d of Object.keys(sync.sh)){const x=(sync.sh[d]||{}).d;if(isDay(d)&&x&&x.ship&&days[d]&&!days[d].ship)days[d].ship=x.ship}
+  if(view()==="don")renderDon();if(!cat.vids){cat.vids=((sync.sh.catalog||{}).d||{}).vids||{};if(Object.keys(cat.vids).length){saveLocal();renderAll()}}renderSync();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncKick(200)});
   window.addEventListener("online",()=>syncKick(500));window.addEventListener("pageshow",()=>syncKick(400));
   setInterval(()=>{if(!document.hidden)syncKick(0)},60000);
@@ -977,17 +1080,18 @@ function renderStoreInfo(){
 }
 
 /* ---------- routing & events ---------- */
-const VIEWS=["ban","ngay","thong-ke","xu-huong","them"];
+const VIEWS=["don","ban","ngay","thong-ke","xu-huong","them"];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:"ban"}
 function renderAll(){const v=view();document.body.classList.toggle("wide",v==="thong-ke");
   for(const x of VIEWS)$("#v-"+x).hidden=x!==v;
   for(const a of document.querySelectorAll("nav.tabs a"))a.toggleAttribute("aria-current",a.dataset.v===v),a.dataset.v===v&&a.setAttribute("aria-current","page");
-  if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="xu-huong"&&window.sbhXuHuong)window.sbhXuHuong();if(v==="them"){renderSync();renderExport();renderCatalog();renderImport();renderStoreInfo()}
+  if(v==="don")renderDon();if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="xu-huong"&&window.sbhXuHuong)window.sbhXuHuong();if(v==="them"){renderSync();renderExport();renderCatalog();renderImport();renderStoreInfo()}
 }
 window.addEventListener("hashchange",()=>{renderAll();window.scrollTo(0,0)});
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;
-  if(a==="go"){location.hash=el.dataset.to}
+  if(a.startsWith("don-"))donAct(a,el);
+  else if(a==="go"){location.hash=el.dataset.to}
   else if(a==="day-prev"){saveNote();curDate=addDays(curDate,-1);renderAll()}
   else if(a==="day-next"){saveNote();curDate=addDays(curDate,1);renderAll()}
   else if(a==="cat"){const c=el.dataset.c;setCat(curCat===c?null:c);openSp=null;renderBan()}
@@ -1035,7 +1139,7 @@ $("#metric").addEventListener("click",e=>{const b=e.target.closest("button[data-
 $("#q").addEventListener("input",()=>{renderPlist();$("#fav-wrap").hidden=!!$("#q").value.trim()||!!curCat});
 $("#cq").addEventListener("input",()=>{catOpen=null;renderCatalog()});
 $("#imp-file").addEventListener("change",onImpFile);
-for(const id of ["ban-date-in","ngay-date-in"])$("#"+id).addEventListener("change",e=>{if(e.target.value){saveNote();curDate=e.target.value;renderAll()}});
+for(const id of ["don-date-in","ban-date-in","ngay-date-in"])$("#"+id).addEventListener("change",e=>{if(e.target.value){saveNote();curDate=e.target.value;renderAll()}});
 for(const id of ["f-sl","f-gb","f-gt","f-qc","f-date"])$("#"+id).addEventListener("input",updatePreview);
 $("#f-qc").addEventListener("change",()=>{const it=findItem(edit.sp,$("#f-qc").value);if(it)$("#f-gb").value=priceAt(it,$("#f-date").value||curDate).gb;updatePreview()});
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
