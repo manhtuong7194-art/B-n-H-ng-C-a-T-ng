@@ -977,12 +977,12 @@ function renderStoreInfo(){
 }
 
 /* ---------- routing & events ---------- */
-const VIEWS=["ban","ngay","thong-ke","them"];
+const VIEWS=["ban","ngay","thong-ke","xu-huong","them"];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:"ban"}
 function renderAll(){const v=view();document.body.classList.toggle("wide",v==="thong-ke");
   for(const x of VIEWS)$("#v-"+x).hidden=x!==v;
   for(const a of document.querySelectorAll("nav.tabs a"))a.toggleAttribute("aria-current",a.dataset.v===v),a.dataset.v===v&&a.setAttribute("aria-current","page");
-  if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="them"){renderSync();renderExport();renderCatalog();renderImport();renderStoreInfo()}
+  if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="xu-huong"&&window.sbhXuHuong)window.sbhXuHuong();if(v==="them"){renderSync();renderExport();renderCatalog();renderImport();renderStoreInfo()}
 }
 window.addEventListener("hashchange",()=>{renderAll();window.scrollTo(0,0)});
 document.addEventListener("click",e=>{
