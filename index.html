@@ -286,7 +286,7 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
 @media (min-width:1060px){.dg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px)}to{transform:none}}}
 /* ---------- GHI ĐƠN GIAO ---------- */
-.dform,.dform>div,#don-saved{display:flex;flex-direction:column;gap:14px}.dform>div{gap:8px}.dform>.row{flex-direction:row}.dform .lab{margin:0}
+.dform,.dform>div,#don-saved,#don-wait:not([hidden]){display:flex;flex-direction:column;gap:14px}.dform>div{gap:8px}.dform>.row{flex-direction:row}.dform .lab{margin:0}
 .dform>.dnum{flex-direction:row;align-items:center}.dnum .field{width:84px;text-align:center;font-weight:700}
 #don-items{display:flex;flex-direction:column;gap:8px}#don-items:empty{display:none}
 .ditem .dsl{flex:none;width:46px;min-height:52px;padding:4px;text-align:center;font-weight:700;-moz-appearance:textfield}.dsl::-webkit-inner-spin-button{display:none}
@@ -304,6 +304,7 @@ table.dtb tr:nth-child(even) td{background:var(--dbg)}
 .dform div.lab{font-size:13px;font-weight:600;color:var(--muted)}.dform .btn,.dcard .btn{white-space:nowrap}.dform>.row .btn:not(.block){flex:none}.dcard .btn{padding-inline:8px}
 nav.tabs a{text-align:center;line-height:1.25}@media (max-width:480px){nav.tabs a{font-size:10px;letter-spacing:-.01em}}
 #toast{pointer-events:none}#toast button{pointer-events:auto}
+.dwait{color:var(--brass)}.dask{border:1px solid var(--brass);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px}
 /* ---------- XU HƯỚNG TỪ KHÓA ---------- */
 :root{--x0:#1E6B5C;--x1:#C2412D;--x2:#3B6FB6;--x3:#B7861B}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--x0:#4FB39B;--x1:#F07A63;--x2:#7FA9E8;--x3:#E8B84A}}
@@ -359,10 +360,10 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
       <div><label class="lab" for="don-sdt">Số điện thoại</label><input class="field num" id="don-sdt" data-df="sdt" type="tel" inputmode="tel" autocomplete="off"></div>
       <div><label class="lab" for="don-thu">Thu tiền (nghìn đồng, gõ 500 là 500k)</label><input class="field num" id="don-thu" data-df="thu" inputmode="decimal" autocomplete="off"></div>
       <div><label class="lab" for="don-note">Ghi chú</label><textarea class="field" id="don-note" data-df="note" rows="2" placeholder="Ví dụ: Sáng ni giao chú"></textarea></div>
-      <div id="don-prev-w" hidden><div class="lab">Đoạn gửi shiper</div><div class="dtext" id="don-prev"></div></div>
+      <div id="don-prev-w" hidden><div class="lab">Đoạn gửi shiper</div><div class="dtext" id="don-prev"></div><button class="btn block" type="button" data-act="don-cp">Sao chép gửi shiper</button></div>
       <div class="small down" id="don-warn" role="status" hidden></div>
-      <div class="row"><button class="btn" type="button" data-act="don-clear" id="don-clear">Xóa trắng</button><button class="btn primary block" type="button" data-act="don-ok" id="don-ok">Hoàn thành</button></div>
-      <div class="small muted">Bấm Hoàn thành: đơn được lưu và đoạn văn bản được sao chép, bạn dán vào Zalo. Món nào có dấu ✓ Doanh thu thì được ghi vào doanh thu, không cần ghi lại ở tab Bán hàng.</div>
+      <div class="row"><button class="btn" type="button" data-act="don-clear" id="don-clear">Xóa trắng</button><button class="btn primary block" type="button" data-act="don-ok" id="don-ok">Lưu đơn</button></div>
+      <div class="small muted">Lưu đơn thì đơn nằm ở mục Đơn đã lưu, chưa tính tiền. Khi shiper giao và thu tiền xong, bấm Hoàn thành ở đơn đó để ghi vào doanh thu, không cần ghi lại ở tab Bán hàng.</div>
       <div id="don-pickw" hidden>
         <div class="lab">Chọn sản phẩm để ghi doanh thu</div>
         <div class="search">
@@ -374,6 +375,8 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
       </div>
     </div>
     <textarea class="field copybox" id="don-box" readonly hidden aria-label="Đoạn văn bản để sao chép"></textarea>
+    <h2 id="don-wh" hidden></h2>
+    <div id="don-wait" hidden></div>
     <h2 id="don-lh">Đơn đã lưu</h2>
     <div id="don-saved"></div>
   </section>
