@@ -338,11 +338,11 @@ function openSheet(opts){
   $("#f-date").value=opts.date;
   if(opts.mode==="edit"){
     const s=(days[opts.date].sales||[]).find(x=>x.id===opts.id);
-    $("#f-sl").value=s.sl;$("#f-gb").value=s.gbtt!=null?s.gbtt:s.gb;$("#f-gt").value=s.gt||"";$("#f-note").value=s.note||"";setKh(s.kh||"");
+    $("#f-sl").value=s.sl;$("#f-gb").value=s.gbtt!=null?s.gbtt:s.gb;$("#f-gt").value=s.gt||"";$("#f-note").value=s.note||"";setKh(s.kh||"");setKho(s.kho);
     $("#f-save").textContent="Lưu thay đổi";$("#f-del").hidden=false;
   }else{
     const it=findItem(sp,opts.qc);const p=priceAt(it,opts.date);
-    $("#f-sl").value=1;$("#f-gb").value=p.gb;$("#f-gt").value="";$("#f-note").value="";setKh("moi");
+    $("#f-sl").value=1;$("#f-gb").value=p.gb;$("#f-gt").value="";$("#f-note").value="";setKh("moi");setKho("");
     $("#f-save").textContent="Thêm vào ngày";$("#f-del").hidden=true;
   }
   $("#f-del").textContent="Xóa món này";$("#f-err").textContent="";
@@ -370,7 +370,7 @@ function saveSheet(){
   if(gbIn!==""&&N(gbIn)<0){$("#f-err").textContent="Giá bán không được âm.";return}
   if(gt<0){$("#f-err").textContent="Giảm trừ không được âm.";return}
   const b=sheetBase();const gb=gbIn===""?b.gb:N(gbIn);
-  const sale={id:edit.mode==="edit"?edit.id:uid(),sp:edit.sp,qc,sl,gn:b.gn,gb:b.gb,gbtt:gb!==b.gb?gb:null,gt,note:$("#f-note").value.trim(),kh:curKh||null,t:Date.now()};
+  const sale={id:edit.mode==="edit"?edit.id:uid(),sp:edit.sp,qc,sl,gn:b.gn,gb:b.gb,gbtt:gb!==b.gb?gb:null,gt,note:$("#f-note").value.trim(),kh:curKh||null,kho:$("#f-kho").value,t:Date.now()};
   const touched=new Set([date]);
   if(edit.mode==="edit"){const old=days[edit.date];old.sales=old.sales.filter(x=>x.id!==edit.id);old.updatedAt=Date.now();touched.add(edit.date)}
   if(!days[date])days[date]={sales:[],note:"",updatedAt:0};
@@ -443,7 +443,7 @@ function renderNgay(){
   $("#sales-h").textContent=list.length?`Đã bán (${list.length})`:"Đã bán";
   renderLock(list.length>0);
   renderVon(list);
-  $("#sales").innerHTML=list.length?list.slice().reverse().map(s=>{const c=calc(s);return `<div class="sale"><button class="sale-main" data-act="edit-sale" data-id="${esc(s.id)}"><div class="main"><div class="t">${esc(s.sp)}</div><div class="s">${esc(s.qc)} · ${fmtN(s.sl)} cái × ${fmtK(c.price)}${s.gbtt!=null?' <span class="tag">giá khác</span>':""}${s.kh==="cu"?' <span class="tag">Khách cũ</span>':s.kh==="moi"?' <span class="tag kh-moi">Khách mới</span>':""}</div><div class="s">vốn ${vnd(c.von)}${c.gt?" · giảm "+vnd(c.gt):""}${s.note?" · "+esc(s.note):""}</div></div><div class="amt num"><b>${vnd(c.dt)}</b><span class="small" style="color:${c.lai<0?"var(--bad)":"var(--good)"}">lãi ${vnd(c.lai)}</span></div></button><button class="sale-del" data-act="del-sale" data-id="${esc(s.id)}" aria-label="Xóa ${esc(s.sp)} ${esc(s.qc)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`}).join("")
+  $("#sales").innerHTML=list.length?list.slice().reverse().map(s=>{const c=calc(s);return `<div class="sale"><button class="sale-main" data-act="edit-sale" data-id="${esc(s.id)}"><div class="main"><div class="t">${esc(s.sp)}</div><div class="s">${esc(s.qc)} · ${fmtN(s.sl)} cái × ${fmtK(c.price)}${s.gbtt!=null?' <span class="tag">giá khác</span>':""}${s.kh==="cu"?' <span class="tag">Khách cũ</span>':s.kh==="moi"?' <span class="tag kh-moi">Khách mới</span>':""}</div><div class="s">${s.kho?`Kho ${esc(s.kho)} · `:""}vốn ${vnd(c.von)}${c.gt?" · giảm "+vnd(c.gt):""}${s.note?" · "+esc(s.note):""}</div></div><div class="amt num"><b>${vnd(c.dt)}</b><span class="small" style="color:${c.lai<0?"var(--bad)":"var(--good)"}">lãi ${vnd(c.lai)}</span></div></button><button class="sale-del" data-act="del-sale" data-id="${esc(s.id)}" aria-label="Xóa ${esc(s.sp)} ${esc(s.qc)}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></div>`}).join("")
     :`<div class="empty">Chưa có món nào ngày này.<br><a href="#ban">Bấm Bán hàng để thêm</a></div>`;
 }
 let noteTimer=null,noteDirty=false,noteDate=null;
@@ -458,7 +458,7 @@ function saveNote(){
 }
 
 /* ---------- GHI ĐƠN GIAO: soạn đơn gửi shiper, lưu theo ngày trong days[ngày].ship ---------- */
-const KHO=["Nhi","Lê Thạch","Đoàn Hữu Trưng","Hoàng Văn Thái","Trần Cao Vân","Bắc Sơn","Tú Quỳ","Nhà Con"];
+const KHO=["Nhi","Lê Thạch","Đoàn Hữu Trưng","Hoàng Văn Thái","Trần Cao Vân","Bắc Sơn","Tú Quỳ","Phan Thị Nể","Nhà Con"];
 const donNew=()=>({id:"",date:"",n:"",items:[{sl:1,ten:"",ps:[]}],kh:"moi",kho:"",dc:"",map:"",sdt:"",thu:"",note:"",done:0,doneDay:""});
 let donAsk="",lastDone=null,donOpen=-1,don=donNew(),donCat="",donDel="",donDelT=null;
 try{const o=JSON.parse(lsGet("sbh.don")||"null");if(o&&Array.isArray(o.items))don={...donNew(),...o,items:donLines(o.items,o.picks)};delete don.picks}catch(e){}
@@ -487,7 +487,7 @@ function shipAt(id){for(const d of Object.keys(days)){if(((days[d]||{}).ship||[]
 const shipWait=()=>Object.keys(days).filter(d=>d<curDate&&(days[d].ship||[]).length).sort().flatMap(d=>shipOf(d).filter(o=>!o.done).map(o=>({d,o})));
 function shipPut(d,o){if(!days[d])days[d]={sales:[],note:"",updatedAt:0};days[d].ship=[...(days[d].ship||[]).filter(x=>x.id!==o.id),o]}
 function dayPut(list){const now=Date.now();for(const x of new Set(list)){days[x].updatedAt=Math.max(now,N(days[x].updatedAt)+1);persist(x)}}
-function saleNew(p,kh,d){const it=findItem(p.sp,p.qc),gia=N(p.gia),pr=it?priceAt(it,d):{gn:0,gb:gia};return {id:p.sid,sp:p.sp,qc:p.qc,sl:N(p.sl),gn:pr.gn,gb:pr.gb,gbtt:gia!==N(pr.gb)?gia:null,gt:0,note:"",kh:kh||null,t:Date.now()}}
+function saleNew(p,kh,d,kho){const it=findItem(p.sp,p.qc),gia=N(p.gia),pr=it?priceAt(it,d):{gn:0,gb:gia};return {id:p.sid,sp:p.sp,qc:p.qc,sl:N(p.sl),gn:pr.gn,gb:pr.gb,gbtt:gia!==N(pr.gb)?gia:null,gt:0,note:"",kh:kh||null,...(kho?{kho}:{}),t:Date.now()}}
 const donDate=()=>don.id?don.date:curDate;
 const one=s=>String(s??"").replace(/\s+/g," ").trim();
 function donThu(v){                                      // 500 → 500k; 500000 → 500k; có chữ thì giữ nguyên
@@ -586,10 +586,10 @@ function donSave(){
   if(!days[d])days[d]={sales:[],note:"",updatedAt:0};
   const done=don.id?N(old?old.done:don.done):0,dd=(old&&old.doneDay)||d;
   for(const p of picks){const sl=N(p.sl),gia=N(p.gia);
-    if(p.sid){const x=saleAt(p.sid),s=x.s,cur=s.gbtt!=null?s.gbtt:s.gb;
-      if(N(s.sl)===sl&&N(cur)===gia&&(!don.khSet||s.kh===don.kh))continue;
-      const nx={...s,sl,gbtt:gia!==N(s.gb)?gia:null,kh:don.khSet?don.kh:s.kh,t:now};days[x.d].sales=days[x.d].sales.map(y=>y.id===s.id?nx:y);touch.add(x.d)}
-    else if(done){p.sid=uid();if(!days[dd])days[dd]={sales:[],note:"",updatedAt:0};days[dd].sales=[...(days[dd].sales||[]),saleNew(p,don.kh,dd)];touch.add(dd)}}   // đơn đã hoàn thành, bổ sung sản phẩm sau
+    if(p.sid){const x=saleAt(p.sid),s=x.s,cur=s.gbtt!=null?s.gbtt:s.gb,kho=!s.kho||don.kho!==((old&&old.kho)||"")?don.kho||"":s.kho;   // đổi kho của đơn thì món đã ghi doanh thu đổi theo
+      if(N(s.sl)===sl&&N(cur)===gia&&(!don.khSet||s.kh===don.kh)&&kho===(s.kho||""))continue;
+      const nx={...s,sl,gbtt:gia!==N(s.gb)?gia:null,kh:don.khSet?don.kh:s.kh,kho,t:now};days[x.d].sales=days[x.d].sales.map(y=>y.id===s.id?nx:y);touch.add(x.d)}
+    else if(done){p.sid=uid();if(!days[dd])days[dd]={sales:[],note:"",updatedAt:0};days[dd].sales=[...(days[dd].sales||[]),saleNew(p,don.kh,dd,don.kho)];touch.add(dd)}}   // đơn đã hoàn thành, bổ sung sản phẩm sau
   const items=lines.map(x=>({sl:x.sl,ten:x.ten,...(x.auto?{auto:1}:{}),ps:x.ps.map(p=>({...(p.sid?{sid:p.sid}:{}),sp:p.sp,qc:p.qc,sl:N(p.sl),gia:N(p.gia)}))}));
   const o={id:don.id||uid(),n:one(don.n),items,kh:don.kh,kho:don.kho,dc:one(don.dc),map:one(don.map),sdt:one(don.sdt),thu:one(don.thu),note:String(don.note||"").trim(),done,doneDay:done?dd:"",at:(old&&old.at)||now,t:now};
   shipPut(d,o);dayPut(touch);
@@ -602,7 +602,7 @@ function donDone(d,o,force){
   if(o.done)return;
   if(!force&&o.items.some(x=>!x.ps.length)){donAsk=o.id;renderDon();return}
   donAsk="";const day=today(),sids=[];if(!days[day])days[day]={sales:[],note:"",updatedAt:0};
-  const items=o.items.map((x,i)=>({...x,ps:x.ps.map((p,j)=>{const q={...p,sid:o.id+"-"+i+"-"+j};if(!saleAt(q.sid)){days[day].sales=[...(days[day].sales||[]),saleNew(q,o.kh,day)];sids.push(q.sid)}return q})}));
+  const items=o.items.map((x,i)=>({...x,ps:x.ps.map((p,j)=>{const q={...p,sid:o.id+"-"+i+"-"+j};if(!saleAt(q.sid)){days[day].sales=[...(days[day].sales||[]),saleNew(q,o.kh,day,o.kho)];sids.push(q.sid)}return q})}));
   shipPut(d,{...o,items,done:Date.now(),doneDay:day,t:Date.now()});dayPut([d,day]);if(don.id===o.id)donReset();renderDon();
   const sum=o.items.flatMap(x=>x.ps).reduce((t,p)=>t+N(p.sl)*N(p.gia),0);
   toast("");const t=$("#toast");t.innerHTML=`<span class="undo"><span>Đơn ${esc(o.n)} hoàn thành${sum?", doanh thu +"+vnd(sum):""}</span><button data-act="don-undo">Hoàn tác</button></span>`;
@@ -1205,6 +1205,7 @@ const IC={money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12
   tag:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>'};
 /* khách cũ / mới */
 let curKh="moi";
+function setKho(v){v=v||"";$("#f-kho").innerHTML=`<option value="">Chưa chọn kho</option>`+(v&&!KHO.includes(v)?[...KHO,v]:KHO).map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join("");$("#f-kho").value=v}
 function setKh(v){curKh=v;for(const b of document.querySelectorAll("#f-kh button"))b.setAttribute("aria-pressed",String(b.dataset.kh===v))}
 function khStat(list){const r={cu:{n:0,dt:0,sl:0},moi:{n:0,dt:0,sl:0},na:{n:0,dt:0,sl:0}};for(const s of list){const o=r[s.kh==="cu"?"cu":s.kh==="moi"?"moi":"na"];o.n++;o.dt+=calc(s).dt;o.sl+=N(s.sl)}return r}
 const pc1=(a,b)=>b?(Math.round(a/b*1000)/10).toLocaleString("vi-VN")+"%":"–";
@@ -1400,14 +1401,14 @@ async function doXlsx(full){
   const d=x=>{const [y,m,k]=x.split("-").map(Number);return {t:"n",v:Math.round(Date.UTC(y,m-1,k)/864e5)+25569,z:"dd/mm/yyyy"}};   // ngày chẵn, không lệch giờ
   const main=[["Ngày bán","Sản phẩm","Quy cách","SL (cái)","Giá bán thực tế/cái","Giảm trừ DT","Ghi chú / Khách hàng"]];
   for(const {s,priceCol} of rows)main.push([d(s.date),s.sp,s.qc,N(s.sl),priceCol==null?null:N(priceCol),N(s.gt)||null,s.note||null]);
-  const det=[["Ngày bán","Sản phẩm","Quy cách","SL","Giá nhập/cái","Giá bán/cái","Giảm trừ","Tổng giá vốn","Doanh thu","Lãi gộp","Ghi chú","Khách"]];
-  for(const {s,c} of rows)det.push([d(s.date),s.sp,s.qc,N(s.sl),N(s.gn),N(c.price),c.gt,c.von,c.dt,c.lai,s.note||"",s.kh==="cu"?"Khách cũ":s.kh==="moi"?"Khách mới":""]);
+  const det=[["Ngày bán","Sản phẩm","Quy cách","SL","Giá nhập/cái","Giá bán/cái","Giảm trừ","Tổng giá vốn","Doanh thu","Lãi gộp","Ghi chú","Khách","Kho lấy hàng"]];
+  for(const {s,c} of rows)det.push([d(s.date),s.sp,s.qc,N(s.sl),N(s.gn),N(c.price),c.gt,c.von,c.dt,c.lai,s.note||"",s.kh==="cu"?"Khách cũ":s.kh==="moi"?"Khách mới":"",s.kho||""]);
   const pc=[["Ngày áp dụng","Sản phẩm","Quy cách","Giá nhập mới","Giá bán mới"]];
   for(const r of priceChangeRows())pc.push([d(r[0]),r[1],r[2],r[3]===""?null:N(r[3]),r[4]===""?null:N(r[4])]);
   const wb=XLSX.utils.book_new();
   const mk=(aoa,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true,dateNF:"dd/mm/yyyy"});ws["!cols"]=w.map(x=>({wch:x}));return ws};
   XLSX.utils.book_append_sheet(wb,mk(main,[12,30,30,8,18,12,28]),"Dán vào v5");
-  XLSX.utils.book_append_sheet(wb,mk(det,[12,30,30,6,12,12,10,14,14,12,24,11]),"Chi tiết");
+  XLSX.utils.book_append_sheet(wb,mk(det,[12,30,30,6,12,12,10,14,14,12,24,11,18]),"Chi tiết");
   XLSX.utils.book_append_sheet(wb,mk(pc,[14,30,30,14,14]),"Đổi giá");
   const sumRows=[["Tháng","Số lượt bán","SL (cái)","Tổng giá vốn","Doanh thu","Giảm trừ","Lãi gộp","Biên lãi"]];
   const byM=new Map();for(const {s} of rows){const k=s.date.slice(0,7);if(!byM.has(k))byM.set(k,[]);byM.get(k).push(s)}
