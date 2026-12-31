@@ -666,10 +666,10 @@ $("#v-don").addEventListener("change",e=>{const i=e.target.dataset.di;if(i==null
 /* ---------- HỒ SƠ: báo giá (và các mẫu sau), lưu theo ngày tạo trong days[ngày].hs ----------
    hsLayout() xếp trang A4 thành các nét vẽ; cùng một kết quả dùng cho xem trước (SVG) và file PDF. File Word dựng riêng bằng bảng thật để sửa được. */
 const HS_ME={nv:"",nvdt:"",nvmail:""};
-const HS_LOAI=[["bg","Báo giá"],["dn","Đề nghị thanh toán"],["hd","Hợp đồng"],["bb","Biên bản bàn giao"]];
+
 const hsVat=ngay=>ngay>"2026-12-31"?10:8;                 // mức giảm 8% hết hiệu lực sau 31/12/2026
 const hsItem=()=>({ten:"",dvt:"Cái",sl:1,gia:"",anh:null,gc:""});
-const hsAll=()=>Object.keys(days).flatMap(d=>(days[d].hs||[]).map(o=>({d,o}))).sort((a,b)=>N(b.o.at)-N(a.o.at));
+const hsAll=(loai="bg")=>Object.keys(days).flatMap(d=>(days[d].hs||[]).filter(o=>loai==="*"||(o.loai||"bg")===loai).map(o=>({d,o}))).sort((a,b)=>N(b.o.at)-N(a.o.at));
 function hsNew(){
   const l=hsAll(),me=l.length?l[0].o:HS_ME,so=String(Math.max(0,...l.map(x=>parseInt(x.o.so,10)||0))+1).padStart(2,"0"),ngay=today();
   return {id:"",loai:"bg",tieu:"BẢNG BÁO GIÁ NỘI THẤT",kh:"",dc:"",dt:"",fax:"",mail:"",nv:me.nv||"",nvdt:me.nvdt||"",nvmail:me.nvmail||"",so,ngay,items:[hsItem(),hsItem(),hsItem()],vat:hsVat(ngay),gchu:"Nhận hàng kiểm tra",noi:"",tg:"",han:"15",tt:""};
@@ -701,7 +701,7 @@ function hsParse(buf){
   const k=1000/upm;return {buf:new Uint8Array(buf),w,map,asc:v.getInt16(T.hhea+4)*k,desc:v.getInt16(T.hhea+6)*k,bbox:[36,38,40,42].map(x=>Math.round(v.getInt16(T.head+x)*k))};
 }
 let hsFP=null;
-function hsFonts(){return hsFP||(hsFP=Promise.all([["r","hs-400.ttf",400],["b","hs-700.ttf",700]].map(async([k,u,w])=>{const r=await fetch(u);if(!r.ok)throw new Error("font");const b=await r.arrayBuffer();HSF[k]=hsParse(b);try{const f=new FontFace("HoSo",b.slice(0),{weight:String(w)});await f.load();document.fonts.add(f)}catch(e){}})).catch(e=>{hsFP=null;throw e}))}
+function hsFonts(){return hsFP||(hsFP=Promise.all([["r","hs-400.ttf",400],["b","hs-700.ttf",700],["i","hs-400i.ttf",400]].map(async([k,u,w])=>{const r=await fetch(u);if(!r.ok)throw new Error("font");const b=await r.arrayBuffer();HSF[k]=hsParse(b);try{const f=new FontFace("HoSo",b.slice(0),{weight:String(w),style:k==="i"?"italic":"normal"});await f.load();document.fonts.add(f)}catch(e){}})).catch(e=>{hsFP=null;throw e}))}
 const hsClean=s=>[...String(s??"").normalize("NFC").replace(/\t/g," ")].map(c=>c==="\n"||HSF.r.map.has(c.codePointAt(0))?c:"").join("");
 const hsLen=(s,f,z)=>{let t=0;for(const c of s)t+=HSF[f].w[HSF[f].map.get(c.codePointAt(0))||0]||0;return t*z/1000};
 function hsWrap(s,f,z,max){
@@ -756,20 +756,20 @@ function hsLayout(o){
   return pages;
 }
 const F2=n=>(Math.round(n*100)/100).toString();
-function hsSvg(ops){return `<svg class="hs-page" viewBox="0 0 ${HSP.w} ${HSP.h}" role="img" aria-label="Trang A4 xem trước"><rect width="100%" height="100%" fill="#fff"/>${ops.map(p=>p.t==="r"?`<rect x="${F2(p.x)}" y="${F2(p.y)}" width="${F2(p.w)}" height="${F2(p.h)}" fill="#f0f0f0"/>`:p.t==="l"?`<path d="M${F2(p.x1)} ${F2(p.y1)}L${F2(p.x2)} ${F2(p.y2)}" stroke="#000" stroke-width=".6"${p.d?' stroke-dasharray="3 2"':""}/>`:p.t==="i"?`<image x="${F2(p.x)}" y="${F2(p.y)}" width="${F2(p.w)}" height="${F2(p.h)}" href="${esc(p.im.url)}"/>`:`<text x="${F2(p.x)}" y="${F2(p.y)}" font-size="${p.z}" font-weight="${p.f==="b"?700:400}">${esc(p.s)}</text>`).join("")}</svg>`}
+function hsSvg(ops){return `<svg class="hs-page" viewBox="0 0 ${HSP.w} ${HSP.h}" role="img" aria-label="Trang A4 xem trước"><rect width="100%" height="100%" fill="#fff"/>${ops.map(p=>p.t==="r"?`<rect x="${F2(p.x)}" y="${F2(p.y)}" width="${F2(p.w)}" height="${F2(p.h)}" fill="#f0f0f0"/>`:p.t==="l"?`<path d="M${F2(p.x1)} ${F2(p.y1)}L${F2(p.x2)} ${F2(p.y2)}" stroke="#000" stroke-width=".6"${p.d?' stroke-dasharray="3 2"':""}/>`:p.t==="i"?`<image x="${F2(p.x)}" y="${F2(p.y)}" width="${F2(p.w)}" height="${F2(p.h)}" href="${esc(p.im.url)}"/>`:`<text x="${F2(p.x)}" y="${F2(p.y)}" font-size="${p.z}" font-weight="${p.f==="b"?700:400}"${p.f==="i"?' font-style="italic"':""}>${esc(p.s)}</text>`).join("")}</svg>`}
 
 function hsPdf(pages,title){
   const enc=s=>{const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;return b},parts=[],off=[];let len=0;
   const put=b=>{if(typeof b==="string")b=enc(b);parts.push(b);len+=b.length},obj=(n,d,st)=>{off[n]=len;put(`${n} 0 obj\n`);if(st){if(typeof st==="string")st=enc(st);put(`<<${d}/Length ${st.length}>>\nstream\n`);put(st);put("\nendstream\nendobj\n")}else put(d+"\nendobj\n")};
   const hx=n=>n.toString(16).padStart(4,"0"),u16=s=>{let r="";for(let i=0;i<s.length;i++)r+=hx(s.charCodeAt(i));return r};
-  const ims=[...new Set(pages.flat().filter(p=>p.t==="i").map(p=>p.im))];let n=3;const fo={};for(const k of ["r","b"]){fo[k]=n;n+=5}const io=new Map(ims.map(im=>[im,n++])),pg=pages.map(()=>{const a=n;n+=2;return a});
+  const ims=[...new Set(pages.flat().filter(p=>p.t==="i").map(p=>p.im))];let n=3;const FK=["r","b","i"].filter(k=>pages.some(p=>p.some(x=>x.f===k))),fo={};for(const k of FK){fo[k]=n;n+=5}const io=new Map(ims.map(im=>[im,n++])),pg=pages.map(()=>{const a=n;n+=2;return a});
   put("%PDF-1.7\n%\xe2\xe3\xcf\xd3\n");
   obj(1,"<</Type/Catalog/Pages 2 0 R/Lang(vi-VN)/ViewerPreferences<</DisplayDocTitle true/PrintScaling/None>>>>");
   obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pg.map(a=>a+" 0 R").join(" ")}]>>`);
-  for(const k of ["r","b"]){const f=HSF[k],a=fo[k],nm="HSUBST+HoSo"+(k==="b"?"-Bold":""),m=[...f.map];
+  for(const k of FK){const f=HSF[k],a=fo[k],nm="HSUBST+HoSo"+({b:"-Bold",i:"-Italic"}[k]||""),m=[...f.map];
     obj(a,`<</Type/Font/Subtype/Type0/BaseFont/${nm}/Encoding/Identity-H/DescendantFonts[${a+1} 0 R]/ToUnicode ${a+4} 0 R>>`);
     obj(a+1,`<</Type/Font/Subtype/CIDFontType2/BaseFont/${nm}/CIDSystemInfo<</Registry(Adobe)/Ordering(Identity)/Supplement 0>>/FontDescriptor ${a+2} 0 R/DW 500/CIDToGIDMap/Identity/W[0[${f.w.map(w=>Math.round(w)).join(" ")}]]>>`);
-    obj(a+2,`<</Type/FontDescriptor/FontName/${nm}/Flags 6/FontBBox[${f.bbox.join(" ")}]/ItalicAngle 0/Ascent ${Math.round(f.asc)}/Descent ${Math.round(f.desc)}/CapHeight 662/StemV ${k==="b"?130:80}/FontFile2 ${a+3} 0 R>>`);
+    obj(a+2,`<</Type/FontDescriptor/FontName/${nm}/Flags 6/FontBBox[${f.bbox.join(" ")}]/ItalicAngle ${k==="i"?-15:0}/Ascent ${Math.round(f.asc)}/Descent ${Math.round(f.desc)}/CapHeight 662/StemV ${k==="b"?130:80}/FontFile2 ${a+3} 0 R>>`);
     obj(a+3,`/Length1 ${f.buf.length}`,f.buf);
     const seen=new Map();for(const [c,g] of m)if(!seen.has(g))seen.set(g,c);const l=[...seen];let cm="/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /HS def /CMapType 2 def 1 begincodespacerange <0000> <ffff> endcodespacerange\n";
     for(let i=0;i<l.length;i+=100){const s=l.slice(i,i+100);cm+=s.length+" beginbfchar\n"+s.map(([g,c])=>`<${hx(g)}> <${hx(c)}>`).join("\n")+"\nendbfchar\n"}
@@ -777,7 +777,7 @@ function hsPdf(pages,title){
   for(const [im,a] of io)obj(a,`/Type/XObject/Subtype/Image/Width ${im.w}/Height ${im.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode`,im.bytes);
   const Y=y=>F2(HSP.h-y);
   pages.forEach((ops,i)=>{const a=pg[i],c=ops.map(p=>p.t==="r"?`.94 g ${F2(p.x)} ${Y(p.y+p.h)} ${F2(p.w)} ${F2(p.h)} re f 0 g`:p.t==="l"?`${p.d?"[3 2] 0 d ":"[] 0 d "}.6 w ${F2(p.x1)} ${Y(p.y1)} m ${F2(p.x2)} ${Y(p.y2)} l S`:p.t==="i"?`q ${F2(p.w)} 0 0 ${F2(p.h)} ${F2(p.x)} ${Y(p.y+p.h)} cm /I${io.get(p.im)} Do Q`:`BT /F${p.f} ${p.z} Tf ${F2(p.x)} ${Y(p.y)} Td <${[...p.s].map(ch=>hx(HSF[p.f].map.get(ch.codePointAt(0))||0)).join("")}> Tj ET`).join("\n");
-    obj(a,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${HSP.w} ${HSP.h}]/Contents ${a+1} 0 R/Resources<</Font<</Fr ${fo.r} 0 R/Fb ${fo.b} 0 R>>${ims.length?`/XObject<<${ims.map(im=>`/I${io.get(im)} ${io.get(im)} 0 R`).join("")}>>`:""}>>>>`);obj(a+1,"",c)});
+    obj(a,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${HSP.w} ${HSP.h}]/Contents ${a+1} 0 R/Resources<</Font<<${FK.map(k=>`/F${k} ${fo[k]} 0 R`).join("")}>>${ims.length?`/XObject<<${ims.map(im=>`/I${io.get(im)} ${io.get(im)} 0 R`).join("")}>>`:""}>>>>`);obj(a+1,"",c)});
   obj(n,`<</Title<feff${u16(title)}>/Producer(So Ban Hang)>>`);
   const x=len;put(`xref\n0 ${n+1}\n0000000000 65535 f \n`+Array.from({length:n},(_,i)=>String(off[i+1]).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${n+1}/Root 1 0 R/Info ${n} 0 R>>\nstartxref\n${x}\n%%EOF`);
   return new Blob(parts,{type:"application/pdf"});
@@ -791,15 +791,28 @@ function hsZip(files){
   const cs=cd.reduce((t,x)=>t+x.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,pos,true);
   return new Blob([...out,...cd,new Uint8Array(e.buffer)],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
 }
-function hsDocx(o){
-  const X=s=>esc(String(s??"").normalize("NFC").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"")),q=hsTinh(o),media=[];
+function hsWord(){
+  const X=s=>esc(String(s??"").normalize("NFC").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"")),media=[];
   const run=(s,z,b)=>String(s??"").split("\n").map((l,i)=>`<w:r><w:rPr>${b?"<w:b/>":""}<w:sz w:val="${z*2}"/><w:szCs w:val="${z*2}"/></w:rPr>${i?"<w:br/>":""}<w:t xml:space="preserve">${X(l.trim())}</w:t></w:r>`).join("");
   const p=(c,a="left",sp="")=>`<w:p><w:pPr>${sp}<w:jc w:val="${a}"/></w:pPr>${c}</w:p>`;
   const bd=(n,v)=>`<w:${n} w:val="${v}" w:sz="4" w:space="0" w:color="000000"/>`;
-  const tc=(w,c,{span=0,fill="",bs=""}={})=>`<w:tc><w:tcPr><w:tcW w:w="${Math.round(w*20)}" w:type="dxa"/>${span?`<w:gridSpan w:val="${span}"/>`:""}${bs?`<w:tcBorders>${bs}</w:tcBorders>`:""}${fill?`<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`:""}<w:vAlign w:val="center"/></w:tcPr>${c}</w:tc>`;
+  const tc=(w,c,{span=0,fill="",bs="",top=0}={})=>`<w:tc><w:tcPr><w:tcW w:w="${Math.round(w*20)}" w:type="dxa"/>${span?`<w:gridSpan w:val="${span}"/>`:""}${bs?`<w:tcBorders>${bs}</w:tcBorders>`:""}${fill?`<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`:""}<w:vAlign w:val="${top?"top":"center"}"/></w:tcPr>${c}</w:tc>`;
   const tr=(c,h,x="")=>`<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${h*20}" w:hRule="atLeast"/>${x}</w:trPr>${c}</w:tr>`;
-  const tbl=(ws,rows,inH="single")=>`<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((a,b)=>a+b,0)*20}" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/><w:tblBorders>${bd("top","single")+bd("left","single")+bd("bottom","single")+bd("right","single")+bd("insideH",inH)+bd("insideV","single")}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w*20}"/>`).join("")}</w:tblGrid>${rows}</w:tbl>`;
+  const tbl=(ws,rows,inH="single",kk=0)=>`<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((a,b)=>a+b,0)*20}" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(n=>bd(n,kk?"nil":n==="insideH"?inH:"single")).join("")}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w*20}"/>`).join("")}</w:tblGrid>${rows}</w:tbl>`;
   const pic=im=>{let i=media.indexOf(im);if(i<0)i=media.push(im)-1;const k=Math.min(53/im.w,80/im.h),cx=Math.round(im.w*k*12700),cy=Math.round(im.h*k*12700),id=pic.n=(pic.n||0)+1;return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Anh ${id}" descr="Ảnh sản phẩm"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Anh ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIm${i+1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
+  const pack=body=>{
+  const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",K="http://schemas.openxmlformats.org/package/2006",V='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',WN='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const doc=`${V}<w:document ${WN} xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="510" w:footer="510" w:gutter="0"/><w:titlePg/></w:sectPr></w:body></w:document>`;
+  return hsZip([["[Content_Types].xml",`${V}<Types xmlns="${K}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+    ["_rels/.rels",`${V}<Relationships xmlns="${K}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`],["word/document.xml",doc],
+    ["word/header1.xml",`${V}<w:hdr ${WN}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>2</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:hdr>`],
+    ["word/styles.xml",`${V}<w:styles ${WN}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/><w:szCs w:val="26"/><w:lang w:val="vi-VN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`],
+    ["word/_rels/document.xml.rels",`${V}<Relationships xmlns="${K}/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rIdH" Type="${R}/header" Target="header1.xml"/>${media.map((m,i)=>`<Relationship Id="rIm${i+1}" Type="${R}/image" Target="media/a${i+1}.jpg"/>`).join("")}</Relationships>`],...media.map((m,i)=>[`word/media/a${i+1}.jpg`,m.bytes])]);
+  };
+  return {X,run,p,tc,tr,tbl,pic,media,pack};
+}
+function hsDocx(o){
+  const {run,p,tc,tr,tbl,pic,pack}=hsWord(),q=hsTinh(o);
   const cw=HS_W.slice();
   const C2=HS_W.reduce((a,b)=>a+b,0)-HS_C1,B=HZ.bang,ND=HZ.nd;
   const dau=tbl([HS_C1,C2],hsDau(o).map(r=>tr(tc(HS_C1,p(run(r[0],B,r[2])))+tc(C2,p(run(r[1],B,r[2]))),20)).join(""),"dashed");
@@ -808,13 +821,7 @@ function hsDocx(o){
     +(N(o.vat)>0?[["Cộng tiền hàng",q.cong],[`Thuế VAT (${N(o.vat)}%)`,q.vat],["Tổng cộng",q.tong]]:[["Tổng cộng",q.tong]]).map(([a,b])=>tr(tc(cw.slice(0,5).reduce((x,y)=>x+y,0),p(run(a,B,1),"center"),{span:5})+tc(cw[5],p(run(hsTien(b),B,1),"right"))+tc(cw[6],p("")),21)).join("");
   const kn="<w:keepNext/>",sp=(b,a)=>`<w:spacing w:before="${b*20}" w:after="${a*20}" w:line="276" w:lineRule="auto"/>`;
   const G=hsGhi(o),body=p(run(o.tieu,HZ.tieu,1),"center",sp(0,8))+dau+p(run(HS_CHAO,ND),"left",sp(8,6))+tbl(cw,rows)+G.map((g,i)=>p(run(g,ND),"left",(i>=G.length-2?kn:"")+sp(i?0:8,3))).join("")+`<w:p><w:pPr><w:spacing w:before="240"/><w:ind w:right="5340"/><w:jc w:val="center"/></w:pPr>${run("XÁC NHẬN ĐẶT HÀNG",ND,1)}</w:p>`;
-  const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",K="http://schemas.openxmlformats.org/package/2006",V='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',WN='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-  const doc=`${V}<w:document ${WN} xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="510" w:footer="510" w:gutter="0"/><w:titlePg/></w:sectPr></w:body></w:document>`;
-  return hsZip([["[Content_Types].xml",`${V}<Types xmlns="${K}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
-    ["_rels/.rels",`${V}<Relationships xmlns="${K}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`],["word/document.xml",doc],
-    ["word/header1.xml",`${V}<w:hdr ${WN}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>2</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:hdr>`],
-    ["word/styles.xml",`${V}<w:styles ${WN}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/><w:szCs w:val="26"/><w:lang w:val="vi-VN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`],
-    ["word/_rels/document.xml.rels",`${V}<Relationships xmlns="${K}/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rIdH" Type="${R}/header" Target="header1.xml"/>${media.map((m,i)=>`<Relationship Id="rIm${i+1}" Type="${R}/image" Target="media/a${i+1}.jpg"/>`).join("")}</Relationships>`],...media.map((m,i)=>[`word/media/a${i+1}.jpg`,m.bytes])]);
+  return pack(body);
 }
 
 /* màn hình */
@@ -838,22 +845,23 @@ function renderHs(){
   if(!hs){try{const o=JSON.parse(lsGet("sbh.hs")||"null");if(o&&Array.isArray(o.items))hs={...hsNew(),...o,auto:o.auto}}catch(e){}if(!hs)hs={...hsNew(),auto:1};hsFill()}
   else if(hs.auto&&!$("#hs-form").contains(document.activeElement)){const n=hsNew();if(n.so!==hs.so||n.nv!==hs.nv||n.ngay!==hs.ngay){hs={...n,auto:1};hsFill()}}
   for(const b of document.querySelectorAll("#hs-tabs button"))b.setAttribute("aria-pressed",String(b.dataset.v===hsTab));
-  $("#hs-bg").hidden=hsTab!=="bg";$("#hs-soon").hidden=hsTab==="bg";$("#hs-soon-t").textContent=(HS_LOAI.find(x=>x[0]===hsTab)||[])[1];
-  hsList();
+  $("#hs-bg").hidden=hsTab!=="bg";$("#hs-dx").hidden=hsTab==="bg";
+  if(hsTab==="bg")hsList();else renderHx();
 }
 function hsCheck(){if(!hsTinh(hs).l.length){toast("Nhập ít nhất một món hàng");return false}if(!one(hs.so)){toast("Nhập số báo giá");return false}return true}
-function hsSave(){
-  const now=Date.now(),old=hs.id&&hsAll().find(x=>x.o.id===hs.id),d=old?old.d:today(),{auto,...r}=hs,o={...JSON.parse(JSON.stringify(r)),id:hs.id||uid(),at:(old&&old.o.at)||now,t:now};
-  if(!days[d])days[d]={sales:[],note:"",updatedAt:0};days[d].hs=[...(days[d].hs||[]).filter(x=>x.id!==o.id),o];dayPut([d]);
-  hs={...hs,id:o.id};delete hs.auto;hsDraft();$("#hs-h").textContent="Đang sửa báo giá "+one(hs.so);$("#hs-clear").textContent="Tạo báo giá mới";hsList();
+function hsPut(h){                                        // lưu một hồ sơ, trả về id
+  const now=Date.now(),old=h.id&&hsAll("*").find(x=>x.o.id===h.id),d=old?old.d:today(),{auto,...r}=h,o={...JSON.parse(JSON.stringify(r)),id:h.id||uid(),at:(old&&old.o.at)||now,t:now};
+  if(!days[d])days[d]={sales:[],note:"",updatedAt:0};days[d].hs=[...(days[d].hs||[]).filter(x=>x.id!==o.id),o];dayPut([d]);return o.id;
 }
-const hsTen=o=>("Bao gia "+one(o.so)+" "+one(o.kh)).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").replace(/[^\w\s-]/g," ").replace(/\s+/g," ").trim().slice(0,80);
-async function hsExport(kind){
-  if(!hsCheck())return;const dl=store.downloads;if(!dl){toast("Thiết bị này không tải file được");return}
-  try{await hsFonts();await hsLoadImgs(hs);const name=hsTen(hs)+"."+kind,data=kind==="pdf"?hsPdf(hsLayout(hs),one(hs.tieu)+" "+one(hs.so)):hsDocx(hs);
-    hsSave();await dl.save({filename:name,data});toast("Đã tạo file "+name)}
+function hsSave(){hs={...hs,id:hsPut(hs)};delete hs.auto;hsDraft();$("#hs-h").textContent="Đang sửa báo giá "+one(hs.so);$("#hs-clear").textContent="Tạo báo giá mới";hsList()}
+const hsTen=o=>(({dn:"De nghi thanh toan",hd:"Hop dong",bb:"Bien ban ban giao"}[o.loai]||"Bao gia")+" "+one(o.so)+" "+one(o.kh)).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").replace(/[^\w\s-]/g," ").replace(/\s+/g," ").trim().slice(0,80);
+async function hsOut(o,kind,save,lay,word){
+  const dl=store.downloads;if(!dl){toast("Thiết bị này không tải file được");return}
+  try{await hsFonts();await hsLoadImgs(o);const name=hsTen(o)+"."+kind,data=kind==="pdf"?hsPdf(lay(),hsTen(o)):word();
+    save();await dl.save({filename:name,data});toast("Đã tạo file "+name)}
   catch(e){const c=e&&e.code;toast(c==="declined"?"Đã hủy tải file":c==="rate_limited"?"Đang có một lần tải khác, thử lại sau":"Không tạo được file, thử lại khi có mạng")}
 }
+const hsExport=kind=>{if(hsCheck())hsOut(hs,kind,hsSave,()=>hsLayout(hs),()=>hsDocx(hs))};
 function hsAct(a,el){
   const i=+el.dataset.i,f=el.dataset.id&&hsAll().find(x=>x.o.id===el.dataset.id);
   if(a==="hs-tab"){hsTab=el.dataset.v;renderHs();return}
@@ -869,13 +877,217 @@ function hsAct(a,el){
   delete hs.auto;hsDraft();hsItems();hsPrev(0);
   if(a==="hs-more"){const t=document.querySelectorAll("#hs-rows textarea");t[t.length-1].focus()}
 }
-$("#v-ho-so").addEventListener("input",e=>{const t=e.target;
+$("#hs-bg").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.g!=null)donGrow(t);
   if(t.dataset.hf){hs[t.dataset.hf]=t.value;if(t.dataset.hf==="vat"){hs.vat=N(t.value);hs.vatSet=1}if(t.dataset.hf==="ngay"&&t.value&&!hs.vatSet&&N(hs.vat)){hs.vat=hsVat(t.value);$("#hs-vat").value=String(hs.vat)}hsVatUi();hsSums()}
   else if(t.dataset.hi!=null&&hs.items[+t.dataset.hi]){hs.items[+t.dataset.hi][t.dataset.k]=t.value;if(t.dataset.k==="ten")donGrow(t);hsSums()}else return;
   delete hs.auto;hsDraft();hsPrev()});
-$("#v-ho-so").addEventListener("change",async e=>{const t=e.target;if(t.dataset.hp==null||!t.files[0])return;const x=hs.items[+t.dataset.hp],u=URL.createObjectURL(t.files[0]);
+$("#hs-bg").addEventListener("change",async e=>{const t=e.target;if(t.dataset.hp==null||!t.files[0])return;const x=hs.items[+t.dataset.hp],u=URL.createObjectURL(t.files[0]);
   try{x.anh={d:(await hsShrink(u,360,.75)).url};delete hs.auto;hsDraft();hsItems();hsPrev(0)}catch(err){toast("Không đọc được ảnh này, chọn ảnh JPG hoặc PNG")}finally{URL.revokeObjectURL(u)}});
+
+/* ---------- ĐỀ NGHỊ THANH TOÁN, HỢP ĐỒNG, BIÊN BẢN: khai báo một lần bằng khối, dùng chung cho tờ nhập, bản in A4, PDF và Word ----------
+   khối: cols (hai cột không khung), p (đoạn), r (nhãn + ô dài), t (đoạn nhiều dòng sửa được), b (bảng hàng)
+   mẩu chữ: "chữ" | {s,b,i,u} | {k: ô nhập, d: ngày, m: tiền} | {r: nhắc lại ô k} | {v: giá trị tự tính} */
+const HX_ME={bshort:"",bten:"",bmst:"",bdc:"",bdd:"",bcv:"",bstk:"",bnh:"",noiky:"Đà Nẵng"},HX_SELL=Object.keys(HX_ME);
+const HX_TEN={bg:"Báo giá",dn:"Đề nghị thanh toán",hd:"Hợp đồng",bb:"Biên bản bàn giao"};
+const xF=(k,ph="",x={})=>({k,ph,...x}),xB=s=>({s,b:1}),xI=s=>({s,i:1}),QH=[[{s:"CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM",b:1,z:12}],[{s:"Độc lập - Tự do - Hạnh phúc",b:1,u:1}]];
+const xH=s=>({t:"p",x:[xB(s)],keep:1,tr:5}),xNg=[xF("noiky","Nơi ký",{i:1}),xI(", "),xF("ngay","",{d:1,i:1})];
+const HXD={
+dn:{vv:"nội thất",han:"2",kt:"Kính mong Quý công ty xem xét và giải quyết.\nTrân trọng!",hs1:"yêu cầu thanh toán, biên bản thanh lý hợp đồng, biên bản nghiệm thu và bàn giao hàng hóa"},
+hd:{tg:"7",bh:"12",dbh:"tại kho bên bán",
+ cc:"Căn cứ Bộ luật Dân sự số 91/2015/QH13 được Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam thông qua ngày 24/11/2015, có hiệu lực thi hành từ ngày 01/01/2017.\nCăn cứ Luật Thương mại số 36/2005/QH11 được Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam thông qua ngày 14/06/2005, có hiệu lực thi hành từ ngày 01/01/2006.\nCăn cứ nhu cầu, khả năng và sự thỏa thuận của các bên.",
+ d1:"- Mẫu thiết kế, kích thước và bảng kê chi tiết đơn giá được gửi mẫu và đã được thống nhất từ hai bên.\n- Đơn giá đã bao gồm phí vận chuyển và lắp đặt hoàn thiện tại địa chỉ bên mua yêu cầu.\n- Những sản phẩm chưa có tên trong bảng báo giá này sẽ được báo giá thực tế theo từng sản phẩm.\n- Trong trường hợp tăng, giảm số lượng, thay đổi mẫu mã và kích thước, phát sinh các chi phí khác, tổng giá trị hợp đồng sẽ được tính dựa trên kích thước nghiệm thu thực tế tại công trình.",
+ d12:"- Các thiết bị nêu trên mới 100%, chưa qua sử dụng, chất lượng, quy cách được đảm bảo theo mẫu đã thống nhất giữa các bên.",
+ d2:"- Nếu bên A chưa thống nhất và yêu cầu bổ sung hoặc chỉnh sửa, thời gian sẽ tăng thêm số ngày để bên B cung cấp lại những sản phẩm thay đổi, số ngày bên B sẽ thông báo.\n- Trong trường hợp xảy ra các trường hợp bất khả kháng như: động đất, bão lụt, lốc, sóng thần, hỏa hoạn và các thảm họa khác chưa lường hết được thì thời gian thực hiện sẽ thay đổi tùy theo mức độ nặng nhẹ do thảm họa gây ra.",
+ d22:"- Bên B chỉ bảo hành sản phẩm mà do lỗi kỹ thuật gây ra trong quá trình sử dụng.\n- Bên B không bảo hành sản phẩm do lỗi của người sử dụng như: sử dụng không đúng mục đích và đúng cách, bị tác dụng ngoại cảnh như do va đập các vật nặng lên sản phẩm, do thiên tai, hỏa hoạn, tháo dỡ di chuyển, lắp đặt không đúng kỹ thuật.",
+ d3:"Bên A thanh toán cho Bên B giá trị hợp đồng sau khi hai bên ký nghiệm thu, bàn giao hàng hóa, đồng thời Bên B cung cấp đủ hồ sơ thanh toán hợp lệ cho Bên A, bao gồm:\n- Hóa đơn VAT\n- Hợp đồng\n- Biên bản bàn giao, biên bản nghiệm thu\n- Đề nghị thanh toán",
+ d41:"- Kiểm tra, nghiệm thu sản phẩm ngay khi nhận hàng.\n- Thanh toán tiền cho bên B đúng theo điều khoản 3.1 trong Hợp đồng này.",
+ d42:"- Tiến hành thực hiện đúng chủ ý, tư vấn và bàn giao đúng tiến độ sản phẩm nội thất cho bên A.\n- Bên B phải giao hàng theo địa điểm đã nêu trong hợp đồng và đảm bảo không hư hỏng, đạt yêu cầu về kỹ thuật, chất lượng.\n- Sử dụng đúng hãng ván và phụ kiện kèm theo đúng chi tiết cụ thể trên hợp đồng.\n- Xử lý sự cố trong vòng 3 ngày nếu có phát sinh lỗi sản phẩm.",
+ d5:"- Trong trường hợp có vướng mắc trong quá trình thực hiện hợp đồng, các bên nỗ lực tối đa, chủ yếu trong bàn bạc để tháo gỡ và thương lượng giải quyết.\n- Trong quá trình hòa giải không đi đến thống nhất thì việc xử lý tranh chấp sẽ được đưa ra tòa án nhân dân thành phố Đà Nẵng giải quyết. Quyết định của tòa án là quyết định cuối cùng và ràng buộc các bên, lệ phí về tòa án do bên thua kiện chịu.",
+ d6:"- Hai bên cam kết thực hiện đầy đủ các điều khoản đã ghi trong hợp đồng. Trong quá trình thực hiện nếu có khó khăn trở ngại phải thông báo và cùng nhau bàn bạc giải quyết. Trường hợp điều chỉnh phải có phụ lục hợp đồng hai bên ký kết, bản phụ lục được coi như một bộ phận của bản hợp đồng. Bên nào tự ý gây thiệt hại, bên đó phải chịu trách nhiệm trước pháp luật và bồi thường thiệt hại do mình gây nên.\n- Hợp đồng có giá trị kể từ ngày bên mua ký, được lập thành 02 (hai) bản có giá trị pháp lý như nhau. Mỗi bên giữ 01 (một) bản.\n- Sau khi hoàn thành việc bàn giao, nhận hàng, chứng từ đầy đủ và thanh toán, các bên không có ý kiến gì bằng văn bản, thì hợp đồng tự động hết hiệu lực và đương nhiên được thanh lý."},
+bb:{dt:"Theo các hạng mục công việc được quy định trong bảng báo giá.",dg:"- Thực hiện đúng quy trình và yêu cầu của Chủ đầu tư đưa ra.",cc:"- Dựa theo bảng báo giá.\n- Các tài liệu khác có liên quan.\n- Bảng kê các hạng mục dưới đây:",
+ kl:"- Chấp nhận nghiệm thu, bàn giao hàng hóa đưa vào sử dụng.\n- Biên bản được lập thành 02 bản có giá trị pháp lý như nhau, chủ đầu tư giữ 01 bản, nhà thầu giữ 01 bản."}};
+const DOTS="......................................",xNguoi=(a,b)=>({t:"p",h:1,x:["- Ông/Bà: ",xF(a,"Họ tên",{dots:DOTS,w:22}),"\u00a0\u00a0 Chức vụ: ",xF(b,"Chức vụ",{dots:"......................",w:13})]}),xGio=(n,k)=>({t:"p",x:[n,xF(k+"g","8 giờ 00",{dots:"......",w:9})," ",xF(k+"n","",{d:1})]});
+const HXM={
+dn:[{t:"cols",l:[[xF("bshort","Tên công ty viết gọn",{b:1,w:27})],["Số: ",xF("so","",{w:4}),"/ĐNTT/",{v:"nam"}]],r:[...QH,xNg]},
+ {t:"p",a:"center",x:[{s:"GIẤY ĐỀ NGHỊ THANH TOÁN",b:1,z:16}],tr:16},{t:"p",a:"center",x:[xI("(V/v: Cung cấp "),xF("vv","ghế văn phòng",{i:1,w:16}),xI(")")],sau:10},
+ {t:"r",l:[xB("Kính gửi: ")],k:"kh",ph:"Tên công ty khách",b:1},
+ {t:"p",h:1,x:["- Căn cứ Biên bản nghiệm thu và bàn giao hàng hóa ",xF("ngbg","",{d:1}),";"]},{t:"p",h:1,x:["- Căn cứ công nợ thực tế giữa hai bên tính đến thời điểm hiện tại."]},
+ {t:"r",l:["Theo khối lượng hàng: "],k:"khoi",ph:"4 ghế văn phòng",x:[", được bàn giao ",{r:"ngbg",d:1},"."]},
+ {t:"p",x:[xB("Nội dung thanh toán:")],keep:1},
+ {t:"p",h:1,x:["- Tổng giá trị đơn hàng",{k:"vat",sel:1}," là ",xF("tong","5184000",{m:1,b:1,w:10}),xB(" VNĐ "),xI("(Bằng chữ: "),{v:"tongchu",i:1},xI(").")]},
+ {t:"p",h:1,neu:o=>hsGia(xV(o,"datra"))>0,x:["- Số tiền đã thanh toán trước: ",xF("datra","0",{m:1,b:1,w:10}),xB(" VNĐ.")]},
+ {t:"p",h:1,x:["- Số tiền còn lại đề nghị thanh toán là: ",{v:"conlai",b:1},xB(" VNĐ "),xI("(Bằng chữ: "),{v:"conchu",i:1},xI(").")]},
+ {t:"p",h:1,x:["- Vì vậy, Công ty chúng tôi kính đề nghị Quý Công ty thanh toán cho công ty chúng tôi với số tiền nêu trên."]},
+ {t:"p",h:1,x:["- Thời hạn thanh toán: trong vòng ",xF("han","",{w:3})," ngày kể từ ngày nhận được hồ sơ đầy đủ gồm ",{r:"hs1"},"."]},
+ {t:"p",x:["Công nợ xin được gửi về:"],keep:1},{t:"r",l:["Số TK: "],k:"bstk",ph:"Số tài khoản",b:1},{t:"r",l:["Tại: "],k:"bnh",ph:"Tên ngân hàng, chi nhánh",b:1},{t:"r",l:["Người thụ hưởng: "],k:"bten",ph:"Tên công ty bên bán",b:1},
+ {t:"t",k:"kt"},{t:"cols",tr:8,can:115,w:[150,317],la:"left",l:[[],[xI("Nơi nhận:")],[xI("- Như trên;")],[xI("- Lưu.")]],r:[[{r:"bten",b:1}]]}],
+hd:[{t:"cols",l:[[xF("bshort","Tên công ty viết gọn",{b:1,w:27})],["Số: ",xF("so","",{w:4}),"/HĐKT/",{v:"nam"}]],r:[...QH,xNg]},
+ {t:"p",a:"center",x:[{s:"HỢP ĐỒNG KINH TẾ",b:1,z:16}],tr:16,sau:8},{t:"t",k:"cc",i:1},
+ {t:"p",x:["Hôm nay, ",{r:"ngay",d:1},", chúng tôi gồm có:"]},
+ {t:"r",l:[xB("BÊN MUA (BÊN A): ")],k:"kh",ph:"Tên công ty khách",b:1,tr:4},{t:"r",l:["Mã số thuế: "],k:"amst"},{t:"r",l:["Địa chỉ: "],k:"adc"},{t:"p",x:["Đại diện (Ông/Bà): ",xF("add","Họ tên",{b:1,w:24}),"\u00a0\u00a0\u00a0\u00a0 Chức vụ: ",xF("acv","Giám đốc",{w:14})]},
+ {t:"r",l:[xB("BÊN BÁN (BÊN B): ")],k:"bten",ph:"Tên công ty bên bán",b:1,tr:4},{t:"r",l:["Mã số thuế: "],k:"bmst"},{t:"r",l:["Địa chỉ: "],k:"bdc"},{t:"p",x:["Đại diện (Ông/Bà): ",xF("bdd","Họ tên",{b:1,w:24}),"\u00a0\u00a0\u00a0\u00a0 Chức vụ: ",xF("bcv","Giám đốc",{w:14})]},{t:"r",l:["Tài khoản số: "],k:"bstk"},{t:"r",l:["Tại: "],k:"bnh"},
+ {t:"p",x:["Sau khi thảo luận và thống nhất, hai bên đồng ý ký hợp đồng mua bán với nội dung như sau:"],tr:4},
+ xH("ĐIỀU 1: NỘI DUNG HÀNG HÓA, GIÁ CẢ VÀ QUY CÁCH PHẨM CHẤT SẢN PHẨM"),xH("1.1 Nội dung hàng hóa và giá cả"),{t:"b",gia:1},{t:"p",a:"center",x:[xI("(Bằng chữ: "),{v:"hchu",i:1},xI(")")],tr:4},{t:"t",k:"d1"},xH("1.2 Quy cách phẩm chất hàng hóa"),{t:"t",k:"d12"},
+ xH("ĐIỀU 2: PHƯƠNG THỨC GIAO NHẬN VÀ BẢO HÀNH"),{t:"p",h:1,x:["- Thời hạn giao hàng: ",xF("tg","",{w:4})," ngày kể từ khi hai bên ký hợp đồng."]},{t:"t",k:"d2"},{t:"r",h:1,l:["- Địa điểm giao hàng: "],k:"dd",ph:"Nơi giao hàng"},{t:"r",h:1,l:["- Địa điểm bảo hành: "],k:"dbh"},
+ {t:"p",h:1,x:["- Bên B có trách nhiệm bảo hành ",xF("bh","",{w:4})," tháng các sản phẩm đã bán cho bên A kể từ ngày ký biên bản nghiệm thu bàn giao hàng hóa."]},{t:"t",k:"d22"},
+ xH("ĐIỀU 3: THỜI HẠN VÀ PHƯƠNG THỨC THANH TOÁN"),xH("3.1 Thời hạn thanh toán"),{t:"t",k:"d3"},{t:"p",x:[xB("3.2 Phương thức thanh toán: "),"Chuyển khoản, theo thông tin dưới đây:"],keep:1,tr:5},
+ {t:"p",x:["Chủ tài khoản: ",{r:"bten",b:1}]},{t:"p",x:["Số tài khoản: ",{r:"bstk",b:1}]},{t:"p",x:["Ngân hàng: ",{r:"bnh"}]},
+ xH("ĐIỀU 4: TRÁCH NHIỆM VÀ CAM KẾT CỦA CÁC BÊN KÝ HỢP ĐỒNG"),xH("4.1 Trách nhiệm của bên A"),{t:"t",k:"d41"},xH("4.2 Trách nhiệm của bên B"),{t:"t",k:"d42"},xH("ĐIỀU 5: XỬ LÝ KHI CÓ TRANH CHẤP"),{t:"t",k:"d5"},xH("ĐIỀU 6: ĐIỀU KHOẢN CHUNG"),{t:"t",k:"d6"},
+ {t:"cols",tr:14,can:115,w:[233,234],l:[[xB("ĐẠI DIỆN BÊN A")]],r:[[xB("ĐẠI DIỆN BÊN B")]]}],
+bb:[...QH.map(x=>({t:"p",a:"center",x,sau:0})),{t:"p",a:"center",x:[{s:"BIÊN BẢN NGHIỆM THU VÀ BÀN GIAO",b:1,z:16}],tr:18,sau:10},
+ xH("I. Đối tượng nghiệm thu"),{t:"t",k:"dt"},xH("II. Địa điểm nghiệm thu"),{t:"r",h:1,l:["- "],k:"dd",ph:"Nơi bàn giao"},
+ xH("III. Thành phần tham gia"),{t:"r",l:["1. Đại diện Chủ đầu tư: "],k:"kh",ph:"Tên công ty khách",b:1},xNguoi("a1","a1c"),xNguoi("a2","a2c"),{t:"r",l:["2. Đại diện nhà thầu: "],k:"bten",ph:"Tên công ty bên bán",b:1},xNguoi("b1","b1c"),xNguoi("b2","b2c"),
+ xH("IV. Thời gian nghiệm thu"),xGio("Bắt đầu: ","bd"),xGio("Kết thúc: ","kt"),{t:"p",x:["Tại: ",{r:"dd"}]},
+ xH("V. Đánh giá quá trình cung cấp, lắp đặt"),{t:"t",k:"dg"},xH("1. Tài liệu làm căn cứ nghiệm thu"),{t:"t",k:"cc"},{t:"b"},xH("2. Kết luận"),{t:"t",k:"kl"},
+ {t:"cols",tr:14,can:115,w:[233,234],l:[[xB("ĐẠI DIỆN CHỦ ĐẦU TƯ")]],r:[[xB("ĐẠI DIỆN NHÀ THẦU")]]}]};
+const xV=(o,k)=>o[k]??HXD[o.loai][k]??"";
+/* đọc số tiền thành chữ */
+function docSo(n){
+  n=Math.round(n);if(!(n>0))return "";const C="không một hai ba bốn năm sáu bảy tám chín".split(" ");
+  const ba=(x,full)=>{const t=Math.floor(x/100),c=Math.floor(x/10)%10,d=x%10,r=[];if(t||full)r.push(C[t]+" trăm");if(c===1)r.push("mười");else if(c>1)r.push(C[c]+" mươi");else if(d&&(t||full))r.push("lẻ");if(d)r.push(d===1&&c>1?"mốt":d===5&&c>0?"lăm":C[d]);return r.join(" ")};
+  const duoiTy=(x,full)=>{const r=[];[[Math.floor(x/1e6),"triệu"],[Math.floor(x/1e3)%1000,"nghìn"],[x%1000,""]].forEach(([v,u])=>{if(v)r.push(ba(v,full||r.length>0)+(u?" "+u:""))});return r.join(" ")};
+  const ty=Math.floor(n/1e9),du=n%1e9;return ((ty?duoiTy(ty,false)+" tỷ":"")+(du?(ty?" ":"")+duoiTy(du,!!ty):"")).trim()+" đồng";
+}
+const hoaDau=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const HXV={nam:o=>(/^\d{4}/.test(xV(o,"ngay"))?o.ngay:today()).slice(0,4),tongchu:o=>docSo(hsGia(xV(o,"tong"))),con:o=>Math.max(0,hsGia(xV(o,"tong"))-hsGia(xV(o,"datra"))),conlai:o=>hsTien(HXV.con(o)),conchu:o=>docSo(HXV.con(o)),hchu:o=>hoaDau(docSo(hsTinh(o).tong))};
+const xNgay=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)?`ngày ${s.slice(8)} tháng ${+s.slice(5,7)<3?s.slice(5,7):+s.slice(5,7)} năm ${s.slice(0,4)}`:"ngày ...... tháng ...... năm ..........";
+function xRun(g,o){                                       // một mẩu chữ -> chữ in ra
+  if(typeof g==="string")return {s:g};if(g.s!=null)return g;const k=g.k||g.r,st={b:g.b,i:g.i};
+  if(g.v)return {...st,s:HXV[g.v](o)};if(g.sel)return {s:N(xV(o,k))?` đã bao gồm VAT (${N(xV(o,k))}%)`:""};
+  const v=one(xV(o,k));if(g.d)return {...st,s:xNgay(v)};if(g.m)return {...st,s:v?hsTien(hsGia(v)):"......"};return {...st,s:v||g.dots||"............"};
+}
+function xOut(o){                                         // khối nhập -> khối in
+  const R=l=>l.map(g=>xRun(g,o)),out=[];
+  for(const b of HXM[o.loai]){if(b.neu&&!b.neu(o))continue;
+    if(b.t==="cols")out.push({...b,l:b.l.map(R),r:b.r.map(R)});
+    else if(b.t==="b")out.push(b);
+    else if(b.t==="t")String(xV(o,b.k)).split("\n").map(s=>s.trim()).filter(Boolean).forEach((s,i)=>out.push({t:"p",a:"both",h:/^- /.test(s),tr:i?0:b.tr,x:[{s,i:b.i}]}));
+    else if(b.t==="r")out.push({...b,t:"p",a:"both",x:R([...b.l,{k:b.k,b:b.b},...(b.x||[])])});
+    else out.push({...b,a:b.a||(b.keep?"left":"both"),x:R(b.x)})}
+  return out;
+}
+const xBang=(o,b)=>{const q=hsTinh(o),v=N(o.vat);return b.gia?{q,w:[35,172,40,38,84,98],c:["STT","Tên hàng hóa","ĐVT","SL","Đơn giá","Thành tiền"],a:["center","left","center","center","right","right"],d:q.l.map((r,i)=>[String(i+1),r.ten,one(r.dvt),hsTien(r.sl),hsTien(r.dg),hsTien(r.tt)]),f:v?[["Tổng (chưa bao gồm VAT)",q.cong],[`VAT (${v}%)`,q.vat],["Thành tiền (đã bao gồm VAT)",q.tong]]:[["Tổng cộng",q.tong]]}
+  :{q,w:[45,262,70,90],c:["STT","Tên sản phẩm","ĐVT","Số lượng"],a:["center","left","center","center"],d:q.l.map((r,i)=>[String(i+1),r.ten,one(r.dvt),hsTien(r.sl)]),f:[]}};
+
+function hxLayout(o){
+  const X=HSP.l,W=467,pages=[],B=HZ.bang,ND=HZ.nd,LB=14.5;let ops,y;
+  const page=()=>{ops=[];pages.push(ops);y=HSP.t},room=h=>{if(y+h>HSP.h-HSP.b&&y>HSP.t){page();return true}return false},ln=(a,b,c,d)=>ops.push({t:"l",x1:a,y1:b,x2:c,y2:d});
+  const words=runs=>{const L=[];let gap=true;for(const r of runs)for(const s of hsClean(r.s).replace(/\n/g," ").split(/( +)/)){if(!s)continue;if(s[0]===" "){gap=true;continue}const p={s,f:r.b?"b":r.i?"i":"r",u:r.u,z:r.z||ND};if(gap||!L.length)L.push([p]);else L[L.length-1].push(p);gap=false}return L};
+  const len=w=>w.reduce((t,p)=>t+hsLen(p.s,p.f,p.z),0);
+  const lines=(runs,w)=>{const out=[];let cur=[],l=0;for(const x of words(runs)){const n=len(x),g=hsLen(" ",x[0].f,x[0].z);if(cur.length&&l+g+n>w){out.push({x:cur,l});cur=[];l=0}l+=(cur.length?g:0)+n;cur.push(x)}if(cur.length)out.push({x:cur,l,cuoi:1});return out};
+  const draw=(L,x,w,yy,a)=>{const n=L.x.length,g0=hsLen(" ",L.x[0][0].f,L.x[0][0].z),g=a==="both"&&!L.cuoi&&n>1&&L.l>w*.6?g0+(w-L.l)/(n-1):g0;let c=a==="center"?x+(w-L.l)/2:a==="right"?x+w-L.l:x;const s0=c;
+    L.x.forEach((wd,i)=>{for(const p of wd){const l=hsLen(p.s,p.f,p.z);ops.push({t:"x",s:p.s+(p===wd[wd.length-1]&&i<n-1?" ":""),x:c,y:yy,z:p.z,f:p.f,w:l});c+=l}if(i<n-1)c+=g});if(L.x.every(wd=>wd[0].u))ln(s0,yy+2.6,c,yy+2.6)};
+  const lh=L=>Math.max(...L.x.flat().map(p=>p.z))*1.32;
+  page();
+  const BL=xOut(o);
+  for(const [bi,b] of BL.entries()){
+    y+=b.tr||0;
+    if(b.t==="cols"){const w=b.w||[193,274];room(b.can||60);const side=(ls,x,ww,a)=>{let yy=y;for(const r of ls){const L=lines(r,ww);if(!L.length){yy+=ND*1.32;continue}for(const l of L){yy+=lh(l);draw(l,x,ww,yy-4.5,a)}yy+=1.5}return yy};
+      y=Math.max(side(b.l,X,w[0]-6,b.la||"center"),side(b.r,X+w[0],w[1],"center"));continue}
+    if(b.t==="p"){let runs=b.x,hang=0;const f=runs[0]&&runs[0].s;if(b.h&&/^- /.test(f)){runs=[{...runs[0],s:f.slice(2)},...runs.slice(1)];hang=12}
+      const L=lines(runs,W-hang);if(!L.length)continue;if(b.keep)room(lh(L[0])*L.length+40);const nx=BL[bi+1];if(nx&&nx.t==="cols")room(lh(L[0])*L.length+3+(nx.tr||0)+(nx.can||0));   // đoạn cuối đi cùng chữ ký
+      L.forEach((l,i)=>{const h=lh(l);room(!i&&L.length>1?h*2:h);y+=h;if(!i&&hang)ops.push({t:"x",s:"-",x:X+2,y:y-4.5,z:ND,f:"r",w:4});draw(l,X+hang,W-hang,y-4.5,b.a)});y+=b.sau??3;continue}
+    const T=xBang(o,b),xs=[X];T.w.forEach(w=>xs.push(xs[xs.length-1]+w));
+    const cell=(L,x,w,h,f,a)=>{const y0=y+h/2+B*.33-(L.length-1)*LB/2;L.forEach((s,k)=>{let z=B,l=hsLen(s,f,z);if(l>w-6){z=z*(w-6)/l;l=w-6}ops.push({t:"x",s,x:a==="center"?x+(w-l)/2:a==="right"?x+w-4-l:x+4,y:y0+k*LB,z:Math.round(z*10)/10,f,w:l})})};
+    const row=(L,h,f,al)=>{L.forEach((l,i)=>cell(l,xs[i],T.w[i],h,f,al[i]));xs.forEach(x=>ln(x,y,x,y+h));y+=h;ln(X,y,X+W,y)},head=()=>{ops.push({t:"r",x:X,y,w:W,h:22});ln(X,y,X+W,y);row(T.c.map(s=>[s]),22,"b",T.c.map(()=>"center"))};
+    y+=3;room(80);head();
+    for(const r of T.d){const L=r.map((s,i)=>i===1?hsWrap(s,"r",B,T.w[1]-8):[hsClean(s)]),h=Math.max(22,L[1].length*LB+8);if(room(h))head();row(L,h,"r",T.a)}
+    if(T.f.length){room(T.f.length*21);for(const [a,v] of T.f){cell([a],X,xs[5]-X,21,"b","center");cell([hsTien(v)],xs[5],T.w[5],21,"b","right");for(const x of [X,xs[5],X+W])ln(x,y,x,y+21);y+=21;ln(X,y,X+W,y)}}
+    y+=6;
+  }
+  pages.forEach((p,i)=>{if(i){const s=String(i+1),l=hsLen(s,"r",ND);p.push({t:"x",s,x:X+(W-l)/2,y:38,z:ND,f:"r",w:l})}});
+  return pages;
+}
+function hxDocx(o){
+  const K=hsWord(),ND=HZ.nd,B=HZ.bang,rr=(r,z=ND)=>r.s?`<w:r><w:rPr>${r.b?"<w:b/>":""}${r.i?"<w:i/>":""}<w:sz w:val="${(r.z||z)*2}"/><w:szCs w:val="${(r.z||z)*2}"/>${r.u?'<w:u w:val="single"/>':""}</w:rPr><w:t xml:space="preserve">${K.X(r.s.replace(/\n/g," "))}</w:t></w:r>`:"";
+  const para=(b,a)=>{let x=b.x,pre="",ind="";const f=x[0]&&x[0].s;if(b.h&&/^- /.test(f)){x=[{...x[0],s:f.slice(2)},...x.slice(1)];pre='<w:r><w:t>-</w:t></w:r><w:r><w:tab/></w:r>';ind='<w:ind w:left="240" w:hanging="240"/>'}
+    return `<w:p><w:pPr>${b.keep||b.noi?"<w:keepNext/>":""}<w:spacing w:before="${(b.tr||0)*20}" w:after="${(b.sau??3)*20}" w:line="276" w:lineRule="auto"/>${ind}<w:jc w:val="${a||b.a}"/></w:pPr>${pre}${x.map(r=>rr(r)).join("")}</w:p>`};
+  const L=xOut(o);let body="";
+  L.forEach((b,i)=>{
+    if(b.t==="cols"){const w=b.w||[193,274],col=(ls,a)=>ls.map(x=>para({x,sau:1},a)).join("");body+=(b.tr?K.p("",undefined,`<w:keepNext/><w:spacing w:before="0" w:after="0" w:line="${b.tr*20}" w:lineRule="exact"/>`):"")+K.tbl(w,K.tr(K.tc(w[0],col(b.l,b.la||"center"),{top:1})+K.tc(w[1],col(b.r,"center"),{top:1}),b.can||20),"single",1)}
+    else if(b.t==="p")body+=para({...b,noi:L[i+1]&&L[i+1].t==="cols"});
+    else{const T=xBang(o,b),row=(r,f,al,h,x="",fill="")=>K.tr(r.map((s,i)=>K.tc(T.w[i],K.p(K.run(s,B,f),al[i]),{fill})).join(""),h,x);
+      body+=K.tbl(T.w,row(T.c,1,T.c.map(()=>"center"),22,"<w:tblHeader/>","F0F0F0")+T.d.map(r=>row(r,0,T.a,22)).join("")+T.f.map(([a,v])=>K.tr(K.tc(369,K.p(K.run(a,B,1),"center"),{span:5})+K.tc(98,K.p(K.run(hsTien(v),B,1),"right")),21)).join(""))+K.p("",undefined,'<w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/>')}
+  });
+  return K.pack(body+(L[L.length-1].t==="cols"?K.p("",undefined,'<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>'):""));
+}
+
+/* màn hình nhập: cũng là một tờ giấy, dựng từ cùng các khối */
+const HXS={};let hx=null,hxDelId="",hxDelT=null,hxT=null;
+function hxNew(t){const l=hsAll("*").find(x=>x.o.loai&&x.o.loai!=="bg"),o={id:"",loai:t,ngay:today(),items:[hsItem()],vat:hsVat(today()),kh:"",amst:"",adc:"",add:"",acv:"Giám đốc",dd:""};for(const k of HX_SELL)o[k]=(l&&l.o[k])||HX_ME[k];o.so=String(Math.max(0,...hsAll(t).map(x=>parseInt(x.o.so,10)||0))+1).padStart(2,"0");return o}
+const hxDraft=()=>lsSet("sbh.hx."+hx.loai,JSON.stringify(hx));
+function xHtml(g){
+  if(typeof g==="string")return esc(g);const c=(g.b?"vxb ":"")+(g.i?"vxi ":"")+(g.u?"vxu":"");
+  if(g.s!=null)return `<span class="${c}">${esc(g.s)}</span>`;if(g.v)return `<span class="vxt ${c}" data-xv="${g.v}"></span>`;if(g.r)return `<span class="vxt ${c}" data-xr="${g.r}"${g.d?' data-d="1"':""}></span>`;
+  const v=xV(hx,g.k);if(g.sel)return ` đã bao gồm VAT <select class="gi gx" data-xf="vat" aria-label="Thuế VAT">${[[8,"8%"],[10,"10%"],[0,"không ghi"]].map(([a,b])=>`<option value="${a}"${N(v)===a?" selected":""}>${b}</option>`).join("")}</select>`;
+  if(g.d)return `<input class="gi gx ${c}" type="date" data-xf="${g.k}" value="${esc(v)}" aria-label="Ngày">`;
+  return `<input class="gi gx ${c}" data-xf="${g.k}" value="${esc(v)}" placeholder="${esc(g.ph)}" autocomplete="off" aria-label="${esc(g.ph||g.k)}" style="width:${Math.max(g.w||10,2)}ch"${g.m?' inputmode="decimal"':""}>${g.m?`<span class="vxm" data-xm="${g.k}"></span>`:""}`;
+}
+function hxFill(){
+  const P=(x,c)=>`<div class="${c}">${x.map(xHtml).join("")}</div>`;
+  $("#hx-form").innerHTML=HXM[hx.loai].map(b=>{
+    if(b.t==="cols"){const w=b.w||[193,274];return `<div class="vxcols" style="grid-template-columns:${w[0]}fr ${w[1]}fr"><div class="${b.la==="left"?"":"vxc"}">${b.l.map(x=>P(x,"vxl")).join("")}</div><div class="vxc">${b.r.map(x=>P(x,"vxl")).join("")}</div></div>`}
+    if(b.t==="r")return `<label class="vxr">${b.l.map(xHtml).join("")}<textarea class="gi ${b.b?"vxb":""}" rows="1" data-g data-xf="${b.k}" placeholder="${esc(b.ph||"")}">${esc(xV(hx,b.k))}</textarea>${b.x?"":""}</label>`+(b.x?P(["Được bàn giao ",...b.x.slice(1)],"vxp"):"");
+    if(b.t==="t")return `<textarea class="gi vxk ${b.i?"vxi":""}" rows="1" data-g data-xf="${b.k}" aria-label="Nội dung điều khoản">${esc(xV(hx,b.k))}</textarea>`;
+    if(b.t==="b")return `<div class="hbang"><table class="hstb ${b.gia?"vxg":"vxk4"}"><thead><tr>${(b.gia?["STT","Tên hàng hóa","ĐVT","SL","Đơn giá","Thành tiền"]:["STT","Tên sản phẩm","ĐVT","Số lượng"]).map(s=>`<th>${s}</th>`).join("")}<th aria-label="Xóa"></th></tr></thead><tbody id="hx-rows" data-gia="${b.gia?1:""}"></tbody>${b.gia?`<tfoot><tr><td colspan="5" class="c">Tổng (chưa bao gồm VAT)</td><td class="r num" id="hx-cong"></td><td></td></tr><tr><td colspan="5" class="c">VAT <select class="gi" data-xf="vat" aria-label="Thuế VAT">${[[8,"8%"],[10,"10%"],[0,"không ghi"]].map(([a,s])=>`<option value="${a}"${N(hx.vat)===a?" selected":""}>${s}</option>`).join("")}</select></td><td class="r num" id="hx-tv"></td><td></td></tr><tr><td colspan="5" class="c">Thành tiền (đã bao gồm VAT)</td><td class="r num" id="hx-tong"></td><td></td></tr></tfoot>`:""}</table></div><button class="gthem" type="button" data-act="hx-more">+ Thêm dòng</button>`;
+    return P(b.x,"vxp"+(b.a==="center"?" vxc":"")+(b.keep?" vxh":"")+(b.x[0].z===16?" vxtd":""))}).join("");
+  const n=HX_TEN[hx.loai];$("#hx-h").textContent=hx.id?`Đang sửa: ${n} số ${one(hx.so)}`:n+" mới";$("#hx-clear").textContent=hx.id?"Tạo mới":"Xóa trắng";$("#hx-luu").textContent="Lưu "+n.toLowerCase();
+  const l=hsAll("*").filter(x=>x.o.id!==hx.id).slice(0,60);$("#hx-src").innerHTML=`<option value="">${l.length?"Chọn hồ sơ để lấy khách hàng, hàng hóa…":"Chưa có hồ sơ nào đã lưu"}</option>`+l.map(({o})=>`<option value="${esc(o.id)}">${esc(HX_TEN[o.loai||"bg"]+" "+one(o.so)+" · "+one(o.kh)+" · "+hsDmy(o.ngay))}</option>`).join("");
+  hxRows();for(const t of document.querySelectorAll("#hx-form [data-g]"))donGrow(t);hxSums();hxPrev(0);
+}
+function hxRows(){
+  const e=$("#hx-rows");if(!e)return;const gia=!!e.dataset.gia;
+  e.innerHTML=hx.items.map((x,i)=>`<tr><td class="c">${i+1}</td><td><textarea class="hc" rows="1" data-xi="${i}" data-k="ten" aria-label="Tên hàng dòng ${i+1}" placeholder="Gõ tên, qui cách">${esc(x.ten)}</textarea></td><td><input class="hc c" data-xi="${i}" data-k="dvt" value="${esc(x.dvt)}" autocomplete="off" aria-label="Đơn vị tính dòng ${i+1}"></td><td><input class="hc c num" data-xi="${i}" data-k="sl" type="number" inputmode="decimal" min="0" step="any" value="${esc(x.sl)}" aria-label="Số lượng dòng ${i+1}"></td>${gia?`<td><input class="hc r num" data-xi="${i}" data-k="gia" inputmode="decimal" value="${esc(x.gia)}" autocomplete="off" placeholder="1150" aria-label="Đơn giá dòng ${i+1}"></td><td class="r num" data-xt="${i}"></td>`:""}<td class="c"><button type="button" class="hxoa" data-act="hx-rm" data-i="${i}" aria-label="Xóa dòng ${i+1}">✕</button></td></tr>`).join("");
+  for(const t of e.querySelectorAll("textarea"))donGrow(t);
+}
+function hxSums(){
+  const q=hsTinh(hx),S=(i,v)=>{const e=$(i);if(e)e.textContent=v};S("#hx-cong",hsTien(q.cong));S("#hx-tv",N(hx.vat)?hsTien(q.vat):"");S("#hx-tong",hsTien(q.tong));
+  for(const e of document.querySelectorAll("#hx-rows [data-xt]")){const x=hx.items[+e.dataset.xt],v=Math.round(N(x.sl)*hsGia(x.gia));e.textContent=v?hsTien(v):""}
+  for(const e of document.querySelectorAll("#hx-form [data-xv]"))e.textContent=HXV[e.dataset.xv](hx)||"......";
+  for(const e of document.querySelectorAll("#hx-form [data-xr]")){const v=one(xV(hx,e.dataset.xr));e.textContent=e.dataset.d?xNgay(v):v||"......"}
+  for(const e of document.querySelectorAll("#hx-form [data-xm]")){const v=hsGia(xV(hx,e.dataset.xm));e.textContent=v?" = "+hsTien(v):""}
+}
+function hxPrev(ms=350){clearTimeout(hxT);hxT=setTimeout(async()=>{const el=$("#hx-prev");try{await hsFonts();el.innerHTML=hxLayout(hx).map(hsSvg).join("")}catch(e){el.innerHTML=`<div class="empty">Chưa tải được phông chữ. Mở app khi có mạng rồi thử lại.</div>`}},ms)}
+function hxList(){
+  const l=hsAll(hsTab).slice(0,50),n=HX_TEN[hsTab];$("#hx-lh").textContent=`${n} đã lưu${l.length?` (${l.length})`:""}`;
+  $("#hx-saved").innerHTML=l.length?l.map(({o})=>{const id=esc(o.id),t=o.loai==="dn"?HXV.con(o):o.loai==="hd"?hsTinh(o).tong:0;return `<div class="card dcard"><div class="row between"><div><b>${o.loai==="bb"?"":"Số "+esc(o.so)+" · "}${esc(one(o.kh)||"Chưa ghi tên khách")}</b><div class="small muted">${esc([hsDmy(o.ngay),n].filter(Boolean).join(" · "))}</div></div>${t?`<b class="num">${hsTien(t)}đ</b>`:""}</div><div class="row"><button class="btn" data-act="hx-open" data-id="${id}">Mở</button><button class="btn" data-act="hx-copy" data-id="${id}">Tạo bản sao</button><button class="btn danger${hxDelId===o.id?" armed":""}" data-act="hx-del" data-id="${id}">${hxDelId===o.id?"Bấm lần nữa":"Xóa"}</button></div></div>`}).join(""):`<div class="empty">Chưa có hồ sơ nào.</div>`;
+}
+function renderHx(){
+  if(!HXS[hsTab]){let o=null;try{o=JSON.parse(lsGet("sbh.hx."+hsTab)||"null")}catch(e){}HXS[hsTab]=o&&o.loai===hsTab&&Array.isArray(o.items)?o:{...hxNew(hsTab),auto:1}}
+  if(hx!==HXS[hsTab]){hx=HXS[hsTab];hxFill()}
+  else if(hx.auto&&!$("#hx-form").contains(document.activeElement)){const n=hxNew(hsTab);if(n.so!==hx.so||n.ngay!==hx.ngay||n.bten!==hx.bten){hx=HXS[hsTab]={...n,auto:1};hxFill()}}
+  hxList();
+}
+function hxCheck(){if(hx.loai==="dn"?!hsGia(xV(hx,"tong")):!hsTinh(hx).l.length){toast(hx.loai==="dn"?"Nhập tổng giá trị đơn hàng":"Nhập ít nhất một món hàng");return false}if(!one(hx.kh)){toast("Nhập tên khách hàng");return false}return true}
+function hxSave(){hx.id=hsPut(hx);delete hx.auto;hxDraft();$("#hx-h").textContent=`Đang sửa: ${HX_TEN[hx.loai]} số ${one(hx.so)}`;$("#hx-clear").textContent="Tạo mới";hxList()}
+function hxSet(o){delete o.auto;HXS[hsTab]=hx=o;hxDraft();hxFill();hxList();$("#hx-h").scrollIntoView({block:"center"})}
+function hxFrom(s){                                       // lấy khách, hàng, tiền từ hồ sơ khác
+  const o=hx,c=JSON.parse(JSON.stringify(s)),q=hsTinh(c),bg=(c.loai||"bg")==="bg",ten=x=>one(x.ten);
+  o.kh=c.kh||"";if(bg?c.dc:c.adc)o.adc=bg?c.dc:c.adc;for(const k of ["amst","add","acv",...(bg?[]:HX_SELL)])if(c[k])o[k]=c[k];
+  const dd=one(bg?c.noi:c.dd).replace(/^đến\s+/i,"");if(dd)o.dd=dd;
+  if(q.l.length){o.items=c.items.filter(x=>ten(x)).map(x=>({ten:x.ten,dvt:x.dvt,sl:x.sl,gia:x.gia}));const l=o.items;if(o.loai==="dn"){o.khoi=l.map(x=>{const t=ten(x);return hsTien(N(x.sl))+" "+t[0].toLowerCase()+t.slice(1)}).join(", ");const t=String(l[0].ten).split("\n")[0].trim();o.vv=l.length===1?t[0].toLowerCase()+t.slice(1):"nội thất"}}
+  if(o.loai==="dn"){const t=q.tong||hsGia(c.tong);if(t)o.tong=String(t);if(c.loai==="bb"&&c.ngay)o.ngbg=c.bdn||c.ngay}
+  if(c.vat!=null){o.vat=N(c.vat);o.vatSet=1}
+}
+function hxAct(a,el){
+  const f=el.dataset.id&&hsAll(hsTab).find(x=>x.o.id===el.dataset.id);
+  if(a==="hx-word"||a==="hx-pdf"){if(hxCheck())hsOut(hx,a==="hx-word"?"docx":"pdf",hxSave,()=>hxLayout(hx),()=>hxDocx(hx));return}
+  if(a==="hx-save"){if(hxCheck()){hxSave();toast("Đã lưu "+HX_TEN[hx.loai].toLowerCase())}return}
+  if(a==="hx-clear"){hxSet(hxNew(hsTab));hx.auto=1;hxDraft();return}
+  if(a==="hx-open"&&f){hxSet(JSON.parse(JSON.stringify(f.o)));return}
+  if(a==="hx-copy"&&f){const n=hxNew(hsTab),o={...JSON.parse(JSON.stringify(f.o)),id:"",so:n.so,ngay:n.ngay};delete o.at;delete o.t;hxSet(o);return}
+  if(a==="hx-del"&&f){clearTimeout(hxDelT);if(hxDelId!==f.o.id){hxDelId=f.o.id;hxDelT=setTimeout(()=>{hxDelId="";hxList()},4000);hxList();return}
+    hxDelId="";days[f.d].hs=days[f.d].hs.filter(x=>x.id!==f.o.id);dayPut([f.d]);if(hx.id===f.o.id){hx.id="";hxDraft()}hxList();toast("Đã xóa");return}
+  if(a==="hx-more"){hx.items.push(hsItem())}else if(a==="hx-rm"){const i=+el.dataset.i;if(hx.items.length>1)hx.items.splice(i,1);else hx.items=[hsItem()]}
+  delete hx.auto;hxDraft();hxRows();hxSums();hxPrev(0);if(a==="hx-more"){const t=document.querySelectorAll("#hx-rows textarea");t[t.length-1].focus()}
+}
+$("#hs-dx").addEventListener("input",e=>{const t=e.target,k=t.dataset.xf;if(t.id==="hx-src")return;
+  if(k){hx[k]=t.value;if(t.dataset.g!=null)donGrow(t);if(k==="vat"){hx.vat=N(t.value);hx.vatSet=1}if(k==="ngay"&&t.value&&!hx.vatSet&&N(hx.vat)){hx.vat=hsVat(t.value);const s=$('#hx-form select[data-xf="vat"]');if(s)s.value=String(hx.vat)}
+    for(const o of document.querySelectorAll(`#hx-form [data-xf="${k}"]`))if(o!==t)o.value=t.value}
+  else if(t.dataset.xi!=null&&hx.items[+t.dataset.xi]){hx.items[+t.dataset.xi][t.dataset.k]=t.value;if(t.dataset.k==="ten")donGrow(t)}else return;
+  delete hx.auto;hxDraft();hxSums();hxPrev()});
+$("#hx-src").addEventListener("change",e=>{const f=hsAll("*").find(x=>x.o.id===e.target.value);if(!f)return;hxFrom(f.o);delete hx.auto;hxDraft();hxFill();toast("Đã lấy thông tin từ "+HX_TEN[f.o.loai||"bg"].toLowerCase()+" "+one(f.o.so))});
 
 /* ---------- THỐNG KÊ ---------- */
 const val=(r)=>metric==="sl"?r.sl:metric==="dt"?r.dt:r.lai;
@@ -1412,6 +1624,7 @@ document.addEventListener("click",e=>{
   const el=e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;
   if(a.startsWith("don-"))donAct(a,el);
   else if(a.startsWith("hs-"))hsAct(a,el);
+  else if(a.startsWith("hx-"))hxAct(a,el);
   else if(a==="go"){location.hash=el.dataset.to}
   else if(a==="day-prev"){saveNote();curDate=addDays(curDate,-1);renderAll()}
   else if(a==="day-next"){saveNote();curDate=addDays(curDate,1);renderAll()}

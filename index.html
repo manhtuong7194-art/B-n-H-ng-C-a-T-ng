@@ -324,11 +324,17 @@ nav.tabs a{text-align:center;line-height:1.25}@media (max-width:480px){nav.tabs 
 .hanh{position:relative;display:grid;place-items:center;min-height:56px}.hanh label{position:relative;display:grid;place-items:center;width:58px;min-height:52px;border:1px dashed #1f6f5c;border-radius:8px;color:#1f6f5c;font-size:12px;font-weight:600;margin:4px 0;overflow:hidden;cursor:pointer}.hanh label.co{border:0}.hanh img{width:58px;height:64px;object-fit:contain;display:block}.hanh input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}.hanh label:focus-within{outline:2px solid var(--accent)}
 .hanh button{position:absolute;top:0;right:0;width:26px;height:26px;border:0;border-radius:13px;background:#fff;color:#000;font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.4)}.hxoa{width:27px;padding:0;min-height:56px;border:0;background:none;color:#5f6b67}
 #hs-tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#hs-tabs{margin-bottom:4px}#hs-tabs button{min-height:44px;padding-inline:14px}
-#hs-prev,#hs-saved{display:flex;flex-direction:column;gap:14px}.hs-page{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:4px;font-family:"HoSo","Times New Roman",serif;fill:#000}
+#hs-prev,#hs-saved,#hx-prev,#hx-saved{display:flex;flex-direction:column;gap:14px}.hs-page{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:4px;font-family:"HoSo","Times New Roman",serif;fill:#000}
 @media (max-width:480px){nav.tabs a{font-size:9.5px;letter-spacing:-.02em}}
 @media (pointer:coarse){.hc{font-size:16px}.hstb{min-width:580px}.hstb th:nth-child(5){width:80px}.hstb th:nth-child(6){width:88px}.hstb th:nth-child(8){width:36px}.hxoa{width:35px}}
 @media (max-width:480px){.khung{grid-template-columns:minmax(0,1fr)}.khung>.t{border-right:0;order:1}.khung>.p{order:2}.khung>.t.cuoi{border-bottom:1px solid #000}.khung>.cao{grid-row:auto}.giay .tieu{font-size:18px}}
 @media (pointer:coarse){.gi{font-size:16px;min-height:36px}.giay .tieu{font-size:18px}}
+.vxsrc{display:block;margin:0 0 6px}.vxsrc .field{width:100%;margin-top:4px}
+.vb{padding:20px 14px 40px;line-height:1.45}.vb .vxp{margin:4px 0}.vb .vxh{margin-top:10px}.vb .vxtd{font-size:20px;margin-top:14px}.vxc{text-align:center}.vxb{font-weight:700}.vxi{font-style:italic}.vxu{text-decoration:underline;text-underline-offset:3px}
+.vxcols{display:grid;gap:8px;margin-top:6px}.vxl{min-height:1.45em}.gi.gx{display:inline-block;width:auto;max-width:100%;vertical-align:baseline;min-height:28px;padding:2px 5px}.gi.gx[type=date]{width:9.2em}.vxcols .vxc .gx{text-align:center}
+.vxr{display:flex;align-items:flex-start;gap:5px;margin:4px 0}.vxr>span,.vxr{white-space:nowrap}.vxr{padding-top:0}.vxm{white-space:nowrap}.vxr textarea,.vxk{white-space:pre-wrap;overflow:hidden}.vxk{margin:4px 0}.vxt{color:#000}.vxm{color:#1f6f5c;font-size:13px}
+.hstb.vxg th:nth-child(5){width:84px}.hstb.vxg th:nth-child(6){width:92px}.hstb.vxg th:nth-child(7),.hstb.vxk4 th:nth-child(5){width:30px}.hstb.vxk4{min-width:0}.hstb.vxk4 th:nth-child(3){width:60px}.hstb.vxk4 th:nth-child(4){width:70px}.hstb.vxk4 tbody td:nth-child(5){background:none}
+@media (max-width:480px){.vxcols{grid-template-columns:minmax(0,1fr)!important}.vxr{flex-wrap:wrap}.vxr textarea{flex:1 1 180px}}@media (pointer:coarse){.gi.gx{min-height:34px}.hstb.vxg{min-width:480px}}
 /* ---------- XU HƯỚNG TỪ KHÓA ---------- */
 :root{--x0:#1E6B5C;--x1:#C2412D;--x2:#3B6FB6;--x3:#B7861B}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--x0:#4FB39B;--x1:#F07A63;--x2:#7FA9E8;--x3:#E8B84A}}
@@ -561,7 +567,16 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
   <!-- HỒ SƠ -->
   <section class="view" id="v-ho-so" hidden>
     <div class="chips" id="hs-tabs" role="group" aria-label="Loại hồ sơ"><button type="button" data-act="hs-tab" data-v="bg">Báo giá</button><button type="button" data-act="hs-tab" data-v="dn">Đề nghị thanh toán</button><button type="button" data-act="hs-tab" data-v="hd">Hợp đồng</button><button type="button" data-act="hs-tab" data-v="bb">Biên bản bàn giao</button></div>
-    <div id="hs-soon" hidden><div class="empty"><b id="hs-soon-t"></b><br>Chưa có mẫu. Gửi file mẫu trong cuộc trò chuyện với Claude để thêm vào đây.</div></div>
+    <div id="hs-dx" hidden>
+      <h2 id="hx-h"></h2>
+      <label class="lab vxsrc">Lấy sẵn từ hồ sơ đã lưu<select class="field" id="hx-src"></select></label>
+      <div class="small muted">Bấm vào ô màu xanh nhạt để gõ. Các điều khoản đều sửa được.</div>
+      <div class="giay vb" id="hx-form"></div>
+      <details class="hsd"><summary>Xem trước trang in A4</summary><div id="hx-prev"></div></details>
+      <div class="hs2 hsx"><button class="btn primary" type="button" data-act="hx-word">Xuất file Word</button><button class="btn primary" type="button" data-act="hx-pdf">Xuất file PDF</button><button class="btn" type="button" data-act="hx-save" id="hx-luu">Lưu</button><button class="btn" type="button" data-act="hx-clear" id="hx-clear">Xóa trắng</button></div>
+      <h2 id="hx-lh"></h2>
+      <div id="hx-saved"></div>
+    </div>
     <div id="hs-bg">
       <h2 id="hs-h">Báo giá mới</h2>
       <div class="small muted">Bấm thẳng vào ô màu xanh nhạt để gõ. Đơn giá gõ theo nghìn: 1150 là 1.150.000đ.</div>
