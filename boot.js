@@ -15,7 +15,7 @@ const open=()=>new Promise((ok,no)=>{const r=indexedDB.open("sobanhang",2);
   r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error("blocked"))});
 const all=s=>new Promise((ok,no)=>{const out={},r=db.transaction(s).objectStore(s).openCursor();r.onsuccess=()=>{const c=r.result;if(c){out[c.key]=c.value;c.continue()}else ok(out)};r.onerror=()=>no(r.error)});
 function save({filename,data}){
-  const type=/json$/.test(filename)?"application/json":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const type=data&&data.type||(/json$/.test(filename)?"application/json":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   const file=new File([data],filename,{type});
   const link=()=>{const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)};
   if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file]}).catch(e=>{if(e&&e.name==="AbortError")throw {code:"declined"};link()});
