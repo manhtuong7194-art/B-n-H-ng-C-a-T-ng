@@ -846,14 +846,16 @@ function renderHs(){
   else if(hs.auto&&!$("#hs-form").contains(document.activeElement)){const n=hsNew();if(n.so!==hs.so||n.nv!==hs.nv||n.ngay!==hs.ngay){hs={...n,auto:1};hsFill()}}
   for(const b of document.querySelectorAll("#hs-tabs button"))b.setAttribute("aria-pressed",String(b.dataset.v===hsTab));
   $("#hs-bg").hidden=hsTab!=="bg";$("#hs-dx").hidden=hsTab==="bg";
-  if(hsTab==="bg")hsList();else renderHx();
+  if(hsTab!=="bg")renderHx();
+  const f=$(hsTab==="bg"?"#hs-form":"#hx-form");if(!f.contains(document.activeElement)&&hsNoi(hsTab)){if(hsTab==="bg")hsFill();else{hx=HXS[hsTab];hxFill()}}
+  hsVang();if(hsTab==="bg")hsList();else hxList();
 }
 function hsCheck(){if(!hsTinh(hs).l.length){toast("Nhập ít nhất một món hàng");return false}if(!one(hs.so)){toast("Nhập số báo giá");return false}return true}
 function hsPut(h){                                        // lưu một hồ sơ, trả về id
-  const now=Date.now(),old=h.id&&hsAll("*").find(x=>x.o.id===h.id),d=old?old.d:today(),{auto,...r}=h,o={...JSON.parse(JSON.stringify(r)),id:h.id||uid(),at:(old&&old.o.at)||now,t:now};
+  const now=Date.now(),old=h.id&&hsAll("*").find(x=>x.o.id===h.id),d=old?old.d:today(),{auto,g,tay,ed,...r}=h,o={...JSON.parse(JSON.stringify(r)),id:h.id||uid(),at:(old&&old.o.at)||now,t:now};
   if(!days[d])days[d]={sales:[],note:"",updatedAt:0};days[d].hs=[...(days[d].hs||[]).filter(x=>x.id!==o.id),o];dayPut([d]);return o.id;
 }
-function hsSave(){hs={...hs,id:hsPut(hs)};delete hs.auto;hsDraft();$("#hs-h").textContent="Đang sửa báo giá "+one(hs.so);$("#hs-clear").textContent="Tạo báo giá mới";hsList()}
+function hsSave(){hs={...hs,id:hsPut(hs)};delete hs.auto;delete hs.g;hsVang();hsDraft();$("#hs-h").textContent="Đang sửa báo giá "+one(hs.so);$("#hs-clear").textContent="Tạo báo giá mới";hsList()}
 const hsTen=o=>(({dn:"De nghi thanh toan",hd:"Hop dong",bb:"Bien ban ban giao"}[o.loai]||"Bao gia")+" "+one(o.so)+" "+one(o.kh)).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").replace(/[^\w\s-]/g," ").replace(/\s+/g," ").trim().slice(0,80);
 async function hsOut(o,kind,save,lay,word){
   const dl=store.downloads;if(!dl){toast("Thiết bị này không tải file được");return}
@@ -867,23 +869,24 @@ function hsAct(a,el){
   if(a==="hs-tab"){hsTab=el.dataset.v;renderHs();return}
   if(a==="hs-word"||a==="hs-pdf"){hsExport(a==="hs-word"?"docx":"pdf");return}
   if(a==="hs-save"){if(hsCheck()){hsSave();toast("Đã lưu báo giá "+one(hs.so))}return}
-  if(a==="hs-clear"){hs={...hsNew(),auto:1};hsDraft();hsFill();$("#hs-h").scrollIntoView({block:"center"});return}
-  if((a==="hs-open"||a==="hs-copy")&&f){const n=hsNew();hs={...n,...JSON.parse(JSON.stringify(f.o))};if(a==="hs-copy"){hs={...hs,id:"",so:n.so,ngay:n.ngay,vat:N(hs.vat)?n.vat:0};delete hs.at;delete hs.t}hsDraft();hsFill();$("#hs-h").scrollIntoView({block:"center"});return}
+  if(a==="hs-theo"){hsTheo();return}
+  if(a==="hs-clear"){hs={...hsNew(),auto:1,job:uid()};hsJob(hs.job);hsDraft();hsFill();$("#hs-h").scrollIntoView({block:"center"});return}
+  if((a==="hs-open"||a==="hs-copy")&&f){const n=hsNew();hs={...n,...JSON.parse(JSON.stringify(f.o))};if(a==="hs-copy"){hs={...hs,id:"",so:n.so,ngay:n.ngay,vat:N(hs.vat)?n.vat:0};delete hs.at;delete hs.t;delete hs.job}delete hs.auto;hsMo(hs);hsDraft();hsFill();$("#hs-h").scrollIntoView({block:"center"});return}
   if(a==="hs-del"&&f){clearTimeout(hsDelT);if(hsDel!==f.o.id){hsDel=f.o.id;hsDelT=setTimeout(()=>{hsDel="";hsList()},4000);hsList();return}
     hsDel="";days[f.d].hs=days[f.d].hs.filter(x=>x.id!==f.o.id);dayPut([f.d]);if(hs.id===f.o.id)hs.id="";hsDraft();hsList();toast("Đã xóa báo giá "+f.o.so);return}
   if(a==="hs-more"){hs.items.push(hsItem())}
   else if(a==="hs-rm"){if(hs.items.length>1)hs.items.splice(i,1);else hs.items=[hsItem()]}
   else if(a==="hs-noimg"){hs.items[i].anh=null}
-  delete hs.auto;hsDraft();hsItems();hsPrev(0);
+  hsTay(hs,["items"]);hsDraft();hsItems();hsPrev(0);
   if(a==="hs-more"){const t=document.querySelectorAll("#hs-rows textarea");t[t.length-1].focus()}
 }
 $("#hs-bg").addEventListener("input",e=>{const t=e.target;
   if(t.dataset.g!=null)donGrow(t);
-  if(t.dataset.hf){hs[t.dataset.hf]=t.value;if(t.dataset.hf==="vat"){hs.vat=N(t.value);hs.vatSet=1}if(t.dataset.hf==="ngay"&&t.value&&!hs.vatSet&&N(hs.vat)){hs.vat=hsVat(t.value);$("#hs-vat").value=String(hs.vat)}hsVatUi();hsSums()}
-  else if(t.dataset.hi!=null&&hs.items[+t.dataset.hi]){hs.items[+t.dataset.hi][t.dataset.k]=t.value;if(t.dataset.k==="ten")donGrow(t);hsSums()}else return;
-  delete hs.auto;hsDraft();hsPrev()});
+  if(t.dataset.hf){hs[t.dataset.hf]=t.value;if(t.dataset.hf==="vat"){hs.vat=N(t.value);hs.vatSet=1}if(t.dataset.hf==="ngay"&&t.value&&!hs.vatSet&&N(hs.vat)){hs.vat=hsVat(t.value);$("#hs-vat").value=String(hs.vat)}hsVatUi();hsSums();hsTay(hs,[t.dataset.hf],t)}
+  else if(t.dataset.hi!=null&&hs.items[+t.dataset.hi]){hs.items[+t.dataset.hi][t.dataset.k]=t.value;if(t.dataset.k==="ten")donGrow(t);hsSums();hsTay(hs,["items"])}else return;
+  hsDraft();hsPrev()});
 $("#hs-bg").addEventListener("change",async e=>{const t=e.target;if(t.dataset.hp==null||!t.files[0])return;const x=hs.items[+t.dataset.hp],u=URL.createObjectURL(t.files[0]);
-  try{x.anh={d:(await hsShrink(u,360,.75)).url};delete hs.auto;hsDraft();hsItems();hsPrev(0)}catch(err){toast("Không đọc được ảnh này, chọn ảnh JPG hoặc PNG")}finally{URL.revokeObjectURL(u)}});
+  try{x.anh={d:(await hsShrink(u,360,.75)).url};hsTay(hs,["items"]);hsDraft();hsItems();hsPrev(0)}catch(err){toast("Không đọc được ảnh này, chọn ảnh JPG hoặc PNG")}finally{URL.revokeObjectURL(u)}});
 
 /* ---------- ĐỀ NGHỊ THANH TOÁN, HỢP ĐỒNG, BIÊN BẢN: khai báo một lần bằng khối, dùng chung cho tờ nhập, bản in A4, PDF và Word ----------
    khối: cols (hai cột không khung), p (đoạn), r (nhãn + ô dài), t (đoạn nhiều dòng sửa được), b (bảng hàng)
@@ -895,7 +898,7 @@ const xH=s=>({t:"p",x:[xB(s)],keep:1,tr:5}),xNg=[xF("noiky","Nơi ký",{i:1}),xI
 const HXD={
 dn:{vv:"nội thất",han:"2",kt:"Kính mong Quý công ty xem xét và giải quyết.\nTrân trọng!",hs1:"yêu cầu thanh toán, biên bản thanh lý hợp đồng, biên bản nghiệm thu và bàn giao hàng hóa"},
 hd:{tg:"7",bh:"12",dbh:"tại kho bên bán",
- cc:"Căn cứ Bộ luật Dân sự số 91/2015/QH13 được Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam thông qua ngày 24/11/2015, có hiệu lực thi hành từ ngày 01/01/2017.\nCăn cứ Luật Thương mại số 36/2005/QH11 được Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam thông qua ngày 14/06/2005, có hiệu lực thi hành từ ngày 01/01/2006.\nCăn cứ nhu cầu, khả năng và sự thỏa thuận của các bên.",
+ cc:"Căn cứ Bộ luật Dân sự số 91/2015/QH13 được Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam thông qua ngày 24/11/2015, có hiệu lực thi hành từ ngày 01/01/2017, và các văn bản sửa đổi, bổ sung đang có hiệu lực.\nCăn cứ Luật Thương mại số 36/2005/QH11 được Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam thông qua ngày 14/06/2005, có hiệu lực thi hành từ ngày 01/01/2006, và các văn bản sửa đổi, bổ sung đang có hiệu lực.\nCăn cứ nhu cầu, khả năng và sự thỏa thuận của các bên.",
  d1:"- Mẫu thiết kế, kích thước và bảng kê chi tiết đơn giá được gửi mẫu và đã được thống nhất từ hai bên.\n- Đơn giá đã bao gồm phí vận chuyển và lắp đặt hoàn thiện tại địa chỉ bên mua yêu cầu.\n- Những sản phẩm chưa có tên trong bảng báo giá này sẽ được báo giá thực tế theo từng sản phẩm.\n- Trong trường hợp tăng, giảm số lượng, thay đổi mẫu mã và kích thước, phát sinh các chi phí khác, tổng giá trị hợp đồng sẽ được tính dựa trên kích thước nghiệm thu thực tế tại công trình.",
  d12:"- Các thiết bị nêu trên mới 100%, chưa qua sử dụng, chất lượng, quy cách được đảm bảo theo mẫu đã thống nhất giữa các bên.",
  d2:"- Nếu bên A chưa thống nhất và yêu cầu bổ sung hoặc chỉnh sửa, thời gian sẽ tăng thêm số ngày để bên B cung cấp lại những sản phẩm thay đổi, số ngày bên B sẽ thông báo.\n- Trong trường hợp xảy ra các trường hợp bất khả kháng như: động đất, bão lụt, lốc, sóng thần, hỏa hoạn và các thảm họa khác chưa lường hết được thì thời gian thực hiện sẽ thay đổi tùy theo mức độ nặng nhẹ do thảm họa gây ra.",
@@ -906,8 +909,9 @@ hd:{tg:"7",bh:"12",dbh:"tại kho bên bán",
  d5:"- Trong trường hợp có vướng mắc trong quá trình thực hiện hợp đồng, các bên nỗ lực tối đa, chủ yếu trong bàn bạc để tháo gỡ và thương lượng giải quyết.\n- Trong quá trình hòa giải không đi đến thống nhất thì việc xử lý tranh chấp sẽ được đưa ra tòa án nhân dân thành phố Đà Nẵng giải quyết. Quyết định của tòa án là quyết định cuối cùng và ràng buộc các bên, lệ phí về tòa án do bên thua kiện chịu.",
  d6:"- Hai bên cam kết thực hiện đầy đủ các điều khoản đã ghi trong hợp đồng. Trong quá trình thực hiện nếu có khó khăn trở ngại phải thông báo và cùng nhau bàn bạc giải quyết. Trường hợp điều chỉnh phải có phụ lục hợp đồng hai bên ký kết, bản phụ lục được coi như một bộ phận của bản hợp đồng. Bên nào tự ý gây thiệt hại, bên đó phải chịu trách nhiệm trước pháp luật và bồi thường thiệt hại do mình gây nên.\n- Hợp đồng có giá trị kể từ ngày bên mua ký, được lập thành 02 (hai) bản có giá trị pháp lý như nhau. Mỗi bên giữ 01 (một) bản.\n- Sau khi hoàn thành việc bàn giao, nhận hàng, chứng từ đầy đủ và thanh toán, các bên không có ý kiến gì bằng văn bản, thì hợp đồng tự động hết hiệu lực và đương nhiên được thanh lý."},
 bb:{dt:"Theo các hạng mục công việc được quy định trong bảng báo giá.",dg:"- Thực hiện đúng quy trình và yêu cầu của Chủ đầu tư đưa ra.",cc:"- Dựa theo bảng báo giá.\n- Các tài liệu khác có liên quan.\n- Bảng kê các hạng mục dưới đây:",
- kl:"- Chấp nhận nghiệm thu, bàn giao hàng hóa đưa vào sử dụng.\n- Biên bản được lập thành 02 bản có giá trị pháp lý như nhau, chủ đầu tư giữ 01 bản, nhà thầu giữ 01 bản."}};
+ soban:"02"}};
 const CHUC=["Giám Đốc","P. Giám Đốc","Kế Toán","Nhân Viên"];
+const xChon=(g,v)=>g.chon?g.chon.find(x=>x.toLowerCase()===one(v).toLowerCase())||v:v;   // hồ sơ cũ ghi "Giám đốc" vẫn khớp "Giám Đốc"
 const DOTS="......................................",xNguoi=(a,b)=>({t:"p",h:1,x:["- Ông/Bà: ",xF(a,"Họ tên",{dots:DOTS,w:22}),"\u00a0\u00a0 Chức vụ: ",xF(b,"Chức vụ",{dots:"......................",chon:CHUC})]}),xGio=(n,k)=>({t:"p",x:[n,xF(k+"g","8 giờ 00",{dots:"......",w:9})," ",xF(k+"n","",{d:1})]});
 const HXM={
 dn:[{t:"cols",l:[[xF("bshort","Tên công ty viết gọn",{b:1,w:27})],["Số: ",xF("so","",{w:4}),"/ĐNTT/",{v:"nam"}]],r:[...QH,xNg]},
@@ -922,12 +926,12 @@ dn:[{t:"cols",l:[[xF("bshort","Tên công ty viết gọn",{b:1,w:27})],["Số: 
  {t:"p",h:1,x:["- Vì vậy, Công ty chúng tôi kính đề nghị Quý Công ty thanh toán cho công ty chúng tôi với số tiền nêu trên."]},
  {t:"p",h:1,x:["- Thời hạn thanh toán: trong vòng ",xF("han","",{w:3})," ngày kể từ ngày nhận được hồ sơ đầy đủ gồm ",{r:"hs1"},"."]},
  {t:"p",x:["Công nợ xin được gửi về:"],keep:1},{t:"r",l:["Số TK: "],k:"bstk",ph:"Số tài khoản",b:1},{t:"r",l:["Tại: "],k:"bnh",ph:"Tên ngân hàng, chi nhánh",b:1},{t:"r",l:["Người thụ hưởng: "],k:"bten",ph:"Tên công ty bên bán",b:1},
- {t:"t",k:"kt"},{t:"cols",tr:8,can:115,w:[150,317],la:"left",l:[[],[xI("Nơi nhận:")],[xI("- Như trên;")],[xI("- Lưu.")]],r:[[{r:"bten",b:1}]]}],
+ ...HXD.dn.kt.split("\n").map(s=>({t:"p",x:[s]})),{t:"cols",tr:8,can:115,w:[150,317],la:"left",l:[[],[xI("Nơi nhận:")],[xI("- Như trên;")],[xI("- Lưu.")]],r:[[{r:"bten",b:1}]]}],
 hd:[{t:"cols",l:[[xF("bshort","Tên công ty viết gọn",{b:1,w:27})],["Số: ",xF("so","",{w:4}),"/HĐKT/",{v:"nam"}]],r:[...QH,xNg]},
- {t:"p",a:"center",x:[{s:"HỢP ĐỒNG KINH TẾ",b:1,z:16}],tr:16,sau:8},{t:"t",k:"cc",i:1},
+ {t:"p",a:"center",x:[{s:"HỢP ĐỒNG KINH TẾ",b:1,z:16}],tr:16,sau:8},...HXD.hd.cc.split("\n").map(s=>({t:"p",x:[xI(s)]})),
  {t:"p",x:["Hôm nay, ",{r:"ngay",d:1},", chúng tôi gồm có:"]},
- {t:"r",l:[xB("BÊN MUA (BÊN A): ")],k:"kh",ph:"Tên công ty khách",b:1,tr:4},{t:"r",l:["Mã số thuế: "],k:"amst"},{t:"r",l:["Địa chỉ: "],k:"adc"},{t:"p",x:["Đại diện (Ông/Bà): ",xF("add","Họ tên",{b:1,w:24}),"\u00a0\u00a0\u00a0\u00a0 Chức vụ: ",xF("acv","Giám đốc",{w:14})]},
- {t:"r",l:[xB("BÊN BÁN (BÊN B): ")],k:"bten",ph:"Tên công ty bên bán",b:1,tr:4},{t:"r",l:["Mã số thuế: "],k:"bmst"},{t:"r",l:["Địa chỉ: "],k:"bdc"},{t:"p",x:["Đại diện (Ông/Bà): ",xF("bdd","Họ tên",{b:1,w:24}),"\u00a0\u00a0\u00a0\u00a0 Chức vụ: ",xF("bcv","Giám đốc",{w:14})]},{t:"r",l:["Tài khoản số: "],k:"bstk"},{t:"r",l:["Tại: "],k:"bnh"},
+ {t:"r",l:[xB("BÊN MUA (BÊN A): ")],k:"kh",ph:"Tên công ty khách",b:1,tr:4},{t:"r",l:["Mã số thuế: "],k:"amst"},{t:"r",l:["Địa chỉ: "],k:"adc"},{t:"p",x:["Đại diện (Ông/Bà): ",xF("add","Họ tên",{b:1,w:24}),"\u00a0\u00a0\u00a0\u00a0 Chức vụ: ",xF("acv","Chức vụ bên A",{dots:"......................",chon:CHUC})]},
+ {t:"r",l:[xB("BÊN BÁN (BÊN B): ")],k:"bten",ph:"Tên công ty bên bán",b:1,tr:4},{t:"r",l:["Mã số thuế: "],k:"bmst"},{t:"r",l:["Địa chỉ: "],k:"bdc"},{t:"p",x:["Đại diện (Ông/Bà): ",xF("bdd","Họ tên",{b:1,w:24}),"\u00a0\u00a0\u00a0\u00a0 Chức vụ: ",xF("bcv","Chức vụ bên B",{dots:"......................",chon:CHUC})]},{t:"r",l:["Tài khoản số: "],k:"bstk"},{t:"r",l:["Tại: "],k:"bnh"},
  {t:"p",x:["Sau khi thảo luận và thống nhất, hai bên đồng ý ký hợp đồng mua bán với nội dung như sau:"],tr:4},
  xH("ĐIỀU 1: NỘI DUNG HÀNG HÓA, GIÁ CẢ VÀ QUY CÁCH PHẨM CHẤT SẢN PHẨM"),xH("1.1 Nội dung hàng hóa và giá cả"),{t:"b",gia:1},{t:"p",a:"center",x:[xI("(Bằng chữ: "),{v:"hchu",i:1},xI(")")],tr:4},{t:"t",k:"d1"},xH("1.2 Quy cách phẩm chất hàng hóa"),{t:"t",k:"d12"},
  xH("ĐIỀU 2: PHƯƠNG THỨC GIAO NHẬN VÀ BẢO HÀNH"),{t:"p",h:1,x:["- Thời hạn giao hàng: ",xF("tg","",{w:4})," ngày kể từ khi hai bên ký hợp đồng."]},{t:"t",k:"d2"},{t:"r",h:1,l:["- Địa điểm giao hàng: "],k:"dd",ph:"Nơi giao hàng"},{t:"r",h:1,l:["- Địa điểm bảo hành: "],k:"dbh"},
@@ -937,10 +941,11 @@ hd:[{t:"cols",l:[[xF("bshort","Tên công ty viết gọn",{b:1,w:27})],["Số: 
  xH("ĐIỀU 4: TRÁCH NHIỆM VÀ CAM KẾT CỦA CÁC BÊN KÝ HỢP ĐỒNG"),xH("4.1 Trách nhiệm của bên A"),{t:"t",k:"d41"},xH("4.2 Trách nhiệm của bên B"),{t:"t",k:"d42"},xH("ĐIỀU 5: XỬ LÝ KHI CÓ TRANH CHẤP"),{t:"t",k:"d5"},xH("ĐIỀU 6: ĐIỀU KHOẢN CHUNG"),{t:"t",k:"d6"},
  {t:"cols",tr:14,can:115,w:[233,234],l:[[xB("ĐẠI DIỆN BÊN A")]],r:[[xB("ĐẠI DIỆN BÊN B")]]}],
 bb:[...QH.map(x=>({t:"p",a:"center",x,sau:0})),{t:"p",a:"center",x:[{s:"BIÊN BẢN NGHIỆM THU VÀ BÀN GIAO",b:1,z:16}],tr:18,sau:10},
- xH("I. Đối tượng nghiệm thu"),{t:"t",k:"dt"},xH("II. Địa điểm nghiệm thu"),{t:"r",h:1,l:["- "],k:"dd",ph:"Nơi bàn giao"},
+ xH("I. Đối tượng nghiệm thu"),{t:"p",x:[HXD.bb.dt]},xH("II. Địa điểm nghiệm thu"),{t:"r",h:1,l:["- "],k:"dd",ph:"Nơi bàn giao"},
  xH("III. Thành phần tham gia"),{t:"r",l:["1. Đại diện Chủ đầu tư: "],k:"kh",ph:"Tên công ty khách",b:1},xNguoi("a1","a1c"),xNguoi("a2","a2c"),{t:"r",l:["2. Đại diện nhà thầu: "],k:"bten",ph:"Tên công ty bên bán",b:1},xNguoi("b1","b1c"),xNguoi("b2","b2c"),
  xH("IV. Thời gian nghiệm thu"),xGio("Bắt đầu: ","bd"),xGio("Kết thúc: ","kt"),{t:"r",l:["Tại: "],k:"tai",or:"dd",ph:"Địa điểm (để trống thì lấy theo mục II)"},
- xH("V. Đánh giá quá trình cung cấp, lắp đặt"),{t:"t",k:"dg"},xH("1. Tài liệu làm căn cứ nghiệm thu"),{t:"t",k:"cc"},{t:"b"},xH("2. Kết luận"),{t:"t",k:"kl"},
+ xH("V. Đánh giá quá trình cung cấp, lắp đặt"),{t:"p",h:1,x:[HXD.bb.dg]},xH("1. Tài liệu làm căn cứ nghiệm thu"),...HXD.bb.cc.split("\n").map(s=>({t:"p",h:1,x:[s]})),{t:"b"},xH("2. Kết luận"),{t:"p",h:1,x:["- Chấp nhận nghiệm thu, bàn giao hàng hóa đưa vào sử dụng."]},
+ {t:"p",h:1,x:["- Biên bản được lập thành ",xF("soban","Số bản",{w:7,n:1})," bản có giá trị pháp lý như nhau, chủ đầu tư giữ ",{v:"banA"}," bản, nhà thầu giữ ",{v:"banB"}," bản."]},
  {t:"cols",tr:14,can:115,w:[233,234],l:[[xB("ĐẠI DIỆN CHỦ ĐẦU TƯ")]],r:[[xB("ĐẠI DIỆN NHÀ THẦU")]]}]};
 const xV=(o,k)=>o[k]??HXD[o.loai][k]??"";
 /* đọc số tiền thành chữ */
@@ -951,12 +956,13 @@ function docSo(n){
   const ty=Math.floor(n/1e9),du=n%1e9;return ((ty?duoiTy(ty,false)+" tỷ":"")+(du?(ty?" ":"")+duoiTy(du,!!ty):"")).trim()+" đồng";
 }
 const hoaDau=s=>s?s[0].toUpperCase()+s.slice(1):s;
-const HXV={nam:o=>(/^\d{4}/.test(xV(o,"ngay"))?o.ngay:today()).slice(0,4),tongchu:o=>docSo(hsGia(xV(o,"tong"))),con:o=>Math.max(0,hsGia(xV(o,"tong"))-hsGia(xV(o,"datra"))),conlai:o=>hsTien(HXV.con(o)),conchu:o=>docSo(HXV.con(o)),hchu:o=>hoaDau(docSo(hsTinh(o).tong))};
+const xBan=(o,f)=>{const s=one(xV(o,"soban")),n=parseInt(s,10);return n>1?(s[0]==="0"?pad(f(n/2)):String(f(n/2))):"......"};   // chia số bản cho hai bên, lẻ thì chủ đầu tư giữ nhiều hơn
+const HXV={banA:o=>xBan(o,Math.ceil),banB:o=>xBan(o,Math.floor),nam:o=>(/^\d{4}/.test(xV(o,"ngay"))?o.ngay:today()).slice(0,4),tongchu:o=>docSo(hsGia(xV(o,"tong"))),con:o=>Math.max(0,hsGia(xV(o,"tong"))-hsGia(xV(o,"datra"))),conlai:o=>hsTien(HXV.con(o)),conchu:o=>docSo(HXV.con(o)),hchu:o=>hoaDau(docSo(hsTinh(o).tong))};
 const xNgay=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)?`ngày ${s.slice(8)} tháng ${+s.slice(5,7)<3?s.slice(5,7):+s.slice(5,7)} năm ${s.slice(0,4)}`:"ngày ...... tháng ...... năm ..........";
 function xRun(g,o){                                       // một mẩu chữ -> chữ in ra
   if(typeof g==="string")return {s:g};if(g.s!=null)return g;const k=g.k||g.r,st={b:g.b,i:g.i};
   if(g.v)return {...st,s:HXV[g.v](o)};if(g.sel)return {s:N(xV(o,k))?` đã bao gồm VAT (${N(xV(o,k))}%)`:""};
-  const v=one(xV(o,k))||(g.or?one(xV(o,g.or)):"");if(g.d)return {...st,s:xNgay(v)};if(g.m)return {...st,s:v?hsTien(hsGia(v)):"......"};return {...st,s:v||g.dots||"............"};
+  const v=xChon(g,one(xV(o,k)))||(g.or?one(xV(o,g.or)):"");if(g.d)return {...st,s:xNgay(v)};if(g.m)return {...st,s:v?hsTien(hsGia(v)):"......"};return {...st,s:v||g.dots||"............"};
 }
 function xOut(o){                                         // khối nhập -> khối in
   const R=l=>l.map(g=>xRun(g,o)),out=[];
@@ -979,7 +985,7 @@ function hxLayout(o){
   const lines=(runs,w)=>{const out=[];let cur=[],l=0;for(const x of words(runs)){const n=len(x),g=hsLen(" ",x[0].f,x[0].z);if(cur.length&&l+g+n>w){out.push({x:cur,l});cur=[];l=0}l+=(cur.length?g:0)+n;cur.push(x)}if(cur.length)out.push({x:cur,l,cuoi:1});return out};
   const draw=(L,x,w,yy,a)=>{const n=L.x.length,g0=hsLen(" ",L.x[0][0].f,L.x[0][0].z),g=a==="both"&&!L.cuoi&&n>1&&L.l>w*.6?g0+(w-L.l)/(n-1):g0;let c=a==="center"?x+(w-L.l)/2:a==="right"?x+w-L.l:x;const s0=c;
     L.x.forEach((wd,i)=>{for(const p of wd){const l=hsLen(p.s,p.f,p.z);ops.push({t:"x",s:p.s+(p===wd[wd.length-1]&&i<n-1?" ":""),x:c,y:yy,z:p.z,f:p.f,w:l});c+=l}if(i<n-1)c+=g});if(L.x.every(wd=>wd[0].u))ln(s0,yy+2.6,c,yy+2.6)};
-  const lh=L=>Math.max(...L.x.flat().map(p=>p.z))*1.32;
+  const lh=L=>Math.max(...L.x.flat().map(p=>p.z))*1.29;
   page();
   const BL=xOut(o);
   for(const [bi,b] of BL.entries()){
@@ -1016,15 +1022,15 @@ function hxDocx(o){
 
 /* màn hình nhập: cũng là một tờ giấy, dựng từ cùng các khối */
 const HXS={};let hx=null,hxDelId="",hxDelT=null,hxT=null;
-function hxNew(t){const l=hsAll("*").find(x=>x.o.loai&&x.o.loai!=="bg"),o={id:"",loai:t,ngay:today(),items:[hsItem()],vat:hsVat(today()),kh:"",amst:"",adc:"",add:"",acv:"Giám đốc",dd:""};for(const k of HX_SELL)o[k]=(l&&l.o[k])||HX_ME[k];o.so=String(Math.max(0,...hsAll(t).map(x=>parseInt(x.o.so,10)||0))+1).padStart(2,"0");return o}
+function hxNew(t){const l=hsAll("*").find(x=>x.o.loai&&x.o.loai!=="bg"),o={id:"",loai:t,ngay:today(),items:[hsItem()],vat:hsVat(today()),kh:"",amst:"",adc:"",add:"",acv:"Giám Đốc",dd:""};for(const k of HX_SELL)o[k]=(l&&l.o[k])||HX_ME[k];o.g={acv:2};for(const k of HX_SELL)if(o[k])o.g[k]=2;o.so=String(Math.max(0,...hsAll(t).map(x=>parseInt(x.o.so,10)||0))+1).padStart(2,"0");return o}
 const hxDraft=()=>lsSet("sbh.hx."+hx.loai,JSON.stringify(hx));
 function xHtml(g){
   if(typeof g==="string")return esc(g);const c=(g.b?"vxb ":"")+(g.i?"vxi ":"")+(g.u?"vxu":"");
   if(g.s!=null)return `<span class="${c}">${esc(g.s)}</span>`;if(g.v)return `<span class="vxt ${c}" data-xv="${g.v}"></span>`;if(g.r)return `<span class="vxt ${c}" data-xr="${g.r}"${g.d?' data-d="1"':""}></span>`;
-  const v=xV(hx,g.k);if(g.sel)return ` đã bao gồm VAT <select class="gi gx" data-xf="vat" aria-label="Thuế VAT">${[[8,"8%"],[10,"10%"],[0,"không ghi"]].map(([a,b])=>`<option value="${a}"${N(v)===a?" selected":""}>${b}</option>`).join("")}</select>`;
+  const v=xChon(g,xV(hx,g.k));if(g.sel)return ` đã bao gồm VAT <select class="gi gx" data-xf="vat" aria-label="Thuế VAT">${[[8,"8%"],[10,"10%"],[0,"không ghi"]].map(([a,b])=>`<option value="${a}"${N(v)===a?" selected":""}>${b}</option>`).join("")}</select>`;
   if(g.chon)return `<select class="gi gx ${c}" data-xf="${g.k}" aria-label="${esc(g.ph)}"><option value="">Chọn chức vụ</option>${[...g.chon,...(v&&!g.chon.includes(v)?[v]:[])].map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("")}</select>`;
   if(g.d)return `<input class="gi gx ${c}" type="date" data-xf="${g.k}" value="${esc(v)}" aria-label="Ngày">`;
-  return `<input class="gi gx ${c}" data-xf="${g.k}" value="${esc(v)}" placeholder="${esc(g.ph)}" autocomplete="off" aria-label="${esc(g.ph||g.k)}" style="width:${Math.max(g.w||10,2)}ch"${g.m?' inputmode="decimal"':""}>${g.m?`<span class="vxm" data-xm="${g.k}"></span>`:""}`;
+  return `<input class="gi gx ${c}" data-xf="${g.k}" value="${esc(v)}" placeholder="${esc(g.ph)}" autocomplete="off" aria-label="${esc(g.ph||g.k)}" style="width:${Math.max(g.w||10,2)}ch"${g.m?' inputmode="decimal"':g.n?' inputmode="numeric"':""}>${g.m?`<span class="vxm" data-xm="${g.k}"></span>`:""}`;
 }
 function hxFill(){
   const P=(x,c)=>`<div class="${c}">${x.map(xHtml).join("")}</div>`;
@@ -1055,14 +1061,14 @@ function hxList(){
   const l=hsAll(hsTab).slice(0,50),n=HX_TEN[hsTab];$("#hx-lh").textContent=`${n} đã lưu${l.length?` (${l.length})`:""}`;
   $("#hx-saved").innerHTML=l.length?l.map(({o})=>{const id=esc(o.id),t=o.loai==="dn"?HXV.con(o):o.loai==="hd"?hsTinh(o).tong:0;return `<div class="card dcard"><div class="row between"><div><b>${o.loai==="bb"?"":"Số "+esc(o.so)+" · "}${esc(one(o.kh)||"Chưa ghi tên khách")}</b><div class="small muted">${esc([hsDmy(o.ngay),n].filter(Boolean).join(" · "))}</div></div>${t?`<b class="num">${hsTien(t)}đ</b>`:""}</div><div class="row"><button class="btn" data-act="hx-open" data-id="${id}">Mở</button><button class="btn" data-act="hx-copy" data-id="${id}">Tạo bản sao</button><button class="btn danger${hxDelId===o.id?" armed":""}" data-act="hx-del" data-id="${id}">${hxDelId===o.id?"Bấm lần nữa":"Xóa"}</button></div></div>`}).join(""):`<div class="empty">Chưa có hồ sơ nào.</div>`;
 }
+function hxLoad(t){if(!HXS[t]){let o=null;try{o=JSON.parse(lsGet("sbh.hx."+t)||"null")}catch(e){}HXS[t]=o&&o.loai===t&&Array.isArray(o.items)?o:{...hxNew(t),auto:1}}return HXS[t]}
 function renderHx(){
-  if(!HXS[hsTab]){let o=null;try{o=JSON.parse(lsGet("sbh.hx."+hsTab)||"null")}catch(e){}HXS[hsTab]=o&&o.loai===hsTab&&Array.isArray(o.items)?o:{...hxNew(hsTab),auto:1}}
+  hxLoad(hsTab);
   if(hx!==HXS[hsTab]){hx=HXS[hsTab];hxFill()}
   else if(hx.auto&&!$("#hx-form").contains(document.activeElement)){const n=hxNew(hsTab);if(n.so!==hx.so||n.ngay!==hx.ngay||n.bten!==hx.bten){hx=HXS[hsTab]={...n,auto:1};hxFill()}}
-  hxList();
 }
 function hxCheck(){if(hx.loai==="dn"?!hsGia(xV(hx,"tong")):!hsTinh(hx).l.length){toast(hx.loai==="dn"?"Nhập tổng giá trị đơn hàng":"Nhập ít nhất một món hàng");return false}if(!one(hx.kh)){toast("Nhập tên khách hàng");return false}return true}
-function hxSave(){hx.id=hsPut(hx);delete hx.auto;hxDraft();$("#hx-h").textContent=`Đang sửa: ${HX_TEN[hx.loai]} số ${one(hx.so)}`;$("#hx-clear").textContent="Tạo mới";hxList()}
+function hxSave(){hx.id=hsPut(hx);delete hx.auto;delete hx.g;hsVang();hxDraft();$("#hx-h").textContent=`Đang sửa: ${HX_TEN[hx.loai]} số ${one(hx.so)}`;$("#hx-clear").textContent="Tạo mới";hxList()}
 function hxSet(o){delete o.auto;HXS[hsTab]=hx=o;hxDraft();hxFill();hxList();$("#hx-h").scrollIntoView({block:"center"})}
 function hxFrom(s){                                       // lấy khách, hàng, tiền từ hồ sơ khác
   const o=hx,c=JSON.parse(JSON.stringify(s)),q=hsTinh(c),bg=(c.loai||"bg")==="bg",ten=x=>one(x.ten);
@@ -1076,20 +1082,73 @@ function hxAct(a,el){
   const f=el.dataset.id&&hsAll(hsTab).find(x=>x.o.id===el.dataset.id);
   if(a==="hx-word"||a==="hx-pdf"){if(hxCheck())hsOut(hx,a==="hx-word"?"docx":"pdf",hxSave,()=>hxLayout(hx),()=>hxDocx(hx));return}
   if(a==="hx-save"){if(hxCheck()){hxSave();toast("Đã lưu "+HX_TEN[hx.loai].toLowerCase())}return}
-  if(a==="hx-clear"){hxSet(hxNew(hsTab));hx.auto=1;hxDraft();return}
-  if(a==="hx-open"&&f){hxSet(JSON.parse(JSON.stringify(f.o)));return}
-  if(a==="hx-copy"&&f){const n=hxNew(hsTab),o={...JSON.parse(JSON.stringify(f.o)),id:"",so:n.so,ngay:n.ngay};delete o.at;delete o.t;hxSet(o);return}
+  if(a==="hx-clear"){hxSet({...hxNew(hsTab),job:uid()});hx.auto=1;hsJob(hx.job);hxDraft();return}
+  if(a==="hx-open"&&f){const o=JSON.parse(JSON.stringify(f.o));hsMo(o);hxSet(o);return}
+  if(a==="hx-copy"&&f){const n=hxNew(hsTab),o={...JSON.parse(JSON.stringify(f.o)),id:"",so:n.so,ngay:n.ngay};delete o.at;delete o.t;delete o.job;hsMo(o);hxSet(o);return}
   if(a==="hx-del"&&f){clearTimeout(hxDelT);if(hxDelId!==f.o.id){hxDelId=f.o.id;hxDelT=setTimeout(()=>{hxDelId="";hxList()},4000);hxList();return}
     hxDelId="";days[f.d].hs=days[f.d].hs.filter(x=>x.id!==f.o.id);dayPut([f.d]);if(hx.id===f.o.id){hx.id="";hxDraft()}hxList();toast("Đã xóa");return}
   if(a==="hx-more"){hx.items.push(hsItem())}else if(a==="hx-rm"){const i=+el.dataset.i;if(hx.items.length>1)hx.items.splice(i,1);else hx.items=[hsItem()]}
-  delete hx.auto;hxDraft();hxRows();hxSums();hxPrev(0);if(a==="hx-more"){const t=document.querySelectorAll("#hx-rows textarea");t[t.length-1].focus()}
+  hsTay(hx,["items"]);hxDraft();hxRows();hxSums();hxPrev(0);if(a==="hx-more"){const t=document.querySelectorAll("#hx-rows textarea");t[t.length-1].focus()}
 }
 $("#hs-dx").addEventListener("input",e=>{const t=e.target,k=t.dataset.xf;if(t.id==="hx-src")return;
   if(k){hx[k]=t.value;if(t.dataset.g!=null)donGrow(t);if(k==="vat"){hx.vat=N(t.value);hx.vatSet=1}if(k==="ngay"&&t.value&&!hx.vatSet&&N(hx.vat)){hx.vat=hsVat(t.value);const s=$('#hx-form select[data-xf="vat"]');if(s)s.value=String(hx.vat)}
-    for(const o of document.querySelectorAll(`#hx-form [data-xf="${k}"]`))if(o!==t)o.value=t.value}
-  else if(t.dataset.xi!=null&&hx.items[+t.dataset.xi]){hx.items[+t.dataset.xi][t.dataset.k]=t.value;if(t.dataset.k==="ten")donGrow(t)}else return;
-  delete hx.auto;hxDraft();hxSums();hxPrev()});
-$("#hx-src").addEventListener("change",e=>{const f=hsAll("*").find(x=>x.o.id===e.target.value);if(!f)return;hxFrom(f.o);delete hx.auto;hxDraft();hxFill();toast("Đã lấy thông tin từ "+HX_TEN[f.o.loai||"bg"].toLowerCase()+" "+one(f.o.so))});
+    for(const o of document.querySelectorAll(`#hx-form [data-xf="${k}"]`))if(o!==t)o.value=t.value;hsTay(hx,[k],t)}
+  else if(t.dataset.xi!=null&&hx.items[+t.dataset.xi]){hx.items[+t.dataset.xi][t.dataset.k]=t.value;if(t.dataset.k==="ten")donGrow(t);hsTay(hx,["items"])}else return;
+  hxDraft();hxSums();hxPrev()});
+$("#hx-src").addEventListener("change",e=>{const f=hsAll("*").find(x=>x.o.id===e.target.value);if(!f)return;hxFrom(f.o);hx.job=f.o.job||f.o.id;hsMo(hx);delete hx.auto;hxDraft();hxFill();toast("Đã lấy thông tin từ "+HX_TEN[f.o.loai||"bg"].toLowerCase()+" "+one(f.o.so))});
+
+/* ---------- NỐI BỐN HỒ SƠ: điền ở tab này thì các tab kia được gợi ý sẵn ----------
+   job = mã bộ hồ sơ của một khách; g[ô]=1 là gợi ý (nền vàng), 2 là mặc định; tay=1 là đã có ô tự gõ. Ô tự gõ và hồ sơ đã lưu không bao giờ bị thay. */
+const HSN={bg:{kh:"kh",dc:"adc",noi:"dd"},dn:{kh:"kh",ngbg:"ngbg"},hd:{kh:"kh",amst:"amst",adc:"adc",add:"add",acv:"acv",dd:"dd"},bb:{kh:"kh",dd:"dd",tai:"dd",a1:"add",a1c:"acv",b1:"bdd",b1c:"bcv",bdn:"ngbg"}};
+for(const t of ["dn","hd","bb"])for(const k of HX_SELL)HSN[t][k]=k;
+const hsJobNow=()=>lsGet("sbh.hsjob")||"",hsJob=j=>lsSet("sbh.hsjob",j),hsDr=t=>t==="bg"?hs:hxLoad(t),hsGhiNhap=o=>lsSet(o.loai==="bg"?"sbh.hs":"sbh.hx."+o.loai,JSON.stringify(o));
+function hsTay(o,ks,el){                                 // người dùng vừa gõ vào các ô ks
+  o.tay=1;o.ed=Date.now();delete o.auto;if(!o.job)o.job=o.id||uid();hsJob(o.job);if(o.g)for(const k of ks)delete o.g[k];
+  if(el)el.classList.remove("goiy");if(ks[0]==="items")for(const e of document.querySelectorAll("#hs-rows,#hx-rows"))e.classList.remove("goiy");
+}
+function hsMo(o){delete o.g;o.job=o.job||o.id||uid();o.tay=1;o.ed=Date.now();hsJob(o.job)}   // mở, sao chép hoặc lấy từ hồ sơ có sẵn
+const coHang=o=>o.items.some(x=>one(x.ten));
+function hsLay(ds){                                      // gom thông tin đã gõ, tab sửa gần nhất được ưu tiên
+  const F={};for(const o of ds){const g=o.g||{},M=HSN[o.loai];
+    for(const k in M){const v=one(o[k]).replace(k==="noi"?/^đến\s+/i:/^$/,"");if(v&&!g[k]&&F[M[k]]==null)F[M[k]]=v}
+    if(o.loai==="hd"&&one(o.add)&&!g.add&&F.acv==null&&one(o.acv))F.acv=one(o.acv);        // đã gõ tên người đại diện thì chức vụ mặc định cũng dùng được
+    if(!g.items&&coHang(o)&&(!F.items||(!F.items.some(x=>hsGia(x.gia))&&o.items.some(x=>hsGia(x.gia)))))F.items=o.items.filter(x=>one(x.ten)).map(x=>({ten:x.ten,dvt:x.dvt,sl:x.sl,gia:x.gia}));
+    if(o.vatSet&&F.vat==null)F.vat=N(o.vat)}
+  return F;
+}
+function hsGoi(o,F){                                     // đặt gợi ý vào ô trống hoặc ô đang là gợi ý
+  const g=o.g||(o.g={});let ch=false;const dat=(k,v)=>{if(v==null||v===""||(one(o[k])&&!g[k])||o[k]===v)return;o[k]=v;g[k]=1;ch=true};
+  for(const k in HSN[o.loai])dat(k,F[HSN[o.loai][k]]);
+  if(o.loai==="bb"){dat("b1",F.bdd||one(o.bdd));if(one(o.b1)&&one(o.b1)===one(F.bdd||o.bdd))dat("b1c",F.bcv||one(o.bcv))}
+  if(F.vat!=null&&!o.vatSet&&N(o.vat)!==F.vat){o.vat=F.vat;g.vat=1;ch=true}
+  if(F.items){
+    if(o.loai==="dn"){const d=hxHang(F.items),q=hsTinh({items:F.items,vat:o.vat});dat("khoi",d.khoi);dat("vv",d.vv);if(q.tong)dat("tong",String(q.tong))}
+    else if(!coHang(o)||g.items){const n=F.items.map(x=>({...hsItem(),...x}));if(JSON.stringify(n)!==JSON.stringify(o.items)){o.items=n;g.items=1;ch=true}}}
+  return ch;
+}
+const hxHang=l=>{const t=String(l[0].ten).split("\n")[0].trim(),th=s=>s?s[0].toLowerCase()+s.slice(1):s;return {khoi:l.map(x=>hsTien(N(x.sl))+" "+th(one(x.ten))).join(", "),vv:l.length===1?th(t):"nội thất"}};
+let hsLech="";                                            // tên khách của bộ hồ sơ đang làm, khi tab này là của khách khác
+function hsNoi(t){
+  hsLech="";let o=hsDr(t),j=hsJobNow();if(!o)return false;
+  if(!j){const b=hs;if(!b||b.auto||!one(b.kh))return false;b.job=b.job||b.id||uid();b.ed=b.ed||1;hsGhiNhap(b);hsJob(j=b.job)}
+  const F=hsLay(["bg","dn","hd","bb"].filter(x=>x!==t).map(hsDr).filter(x=>x&&x.job===j).sort((a,b)=>N(b.ed)-N(a.ed))),co=Object.keys(F).length>0,rieng=o.id||o.tay||(!o.auto&&!o.job);
+  if(o.job!==j){
+    if(rieng){if(!co||!F.kh)return false;if(norm(one(o.kh))!==norm(F.kh)){hsLech=F.kh;return false}o.job=j}
+    else{if(!co&&!Object.values(o.g||{}).includes(1))return false;o={...(t==="bg"?hsNew():hxNew(t)),job:j};if(!co){o.auto=1;delete o.job}if(t==="bg")hs=o;else HXS[t]=o;if(co)hsGoi(o,F);hsGhiNhap(o);return true}
+  }
+  if(o.id||!co)return false;
+  if(!hsGoi(o,F))return false;delete o.auto;hsGhiNhap(o);return true;
+}
+function hsTheo(){                                       // đổi tab này sang khách đang làm, bản cũ được cất vào danh sách
+  const o=hsDr(hsTab);let m="";if(!o.id&&(one(o.kh)||coHang(o))){hsPut(o);m="Đã cất bản cũ vào danh sách"}
+  const n={...(hsTab==="bg"?hsNew():hxNew(hsTab)),job:hsJobNow()};if(hsTab==="bg")hs=n;else HXS[hsTab]=n;hsNoi(hsTab);hsGhiNhap(hsDr(hsTab));if(hsTab==="bg")hsFill();else{hx=HXS[hsTab];hxFill()}renderHs();toast(m||"Đã điền theo khách đang làm");
+}
+function hsVang(){
+  const o=hsDr(hsTab),g=(o&&o.g)||{},bg=hsTab==="bg";for(const e of document.querySelectorAll(bg?"#hs-form [data-hf]":"#hx-form [data-xf]"))e.classList.toggle("goiy",g[bg?e.dataset.hf:e.dataset.xf]===1);
+  const r=$(bg?"#hs-rows":"#hx-rows");if(r)r.classList.toggle("goiy",g.items===1);
+  const b=$("#hs-goi"),co=Object.values(g).includes(1);b.hidden=!hsLech&&!co;b.classList.toggle("lech",!!hsLech);
+  b.innerHTML=hsLech?`<div>Bạn đang làm hồ sơ cho <b>${esc(hsLech)}</b>, còn tờ này là của <b>${esc(one(o.kh)||"khách khác")}</b>.</div><button class="btn primary" type="button" data-act="hs-theo">Làm tờ mới cho ${esc(hsLech)}</button>`:co?`<span class="goiy mau"></span> Ô nền vàng là gợi ý lấy từ hồ sơ khác. Sửa lại được, app không tự thay ô bạn đã gõ.`:"";
+}
 
 /* ---------- THỐNG KÊ ---------- */
 const val=(r)=>metric==="sl"?r.sl:metric==="dt"?r.dt:r.lai;

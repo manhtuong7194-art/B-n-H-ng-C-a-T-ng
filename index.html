@@ -337,6 +337,8 @@ nav.tabs a{text-align:center;line-height:1.25}@media (max-width:480px){nav.tabs 
 @media (max-width:480px){.vxcols{grid-template-columns:minmax(0,1fr)!important}.vxr{flex-wrap:wrap}.vxr textarea{flex:1 1 180px}}@media (pointer:coarse){.gi.gx{min-height:34px}.hstb.vxg{min-width:480px}}
 select.gi.gx{min-width:9em;cursor:pointer}
 .giay select.gi{background:#eaf4f0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231f6f5c' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 8px center;padding-right:24px}
+.giay .gi.goiy,.giay tbody.goiy td .hc,.giay tbody.goiy td:nth-child(n+2):nth-child(-n+5),.mau.goiy{background-color:#fff1c2}
+.hgoi{font-size:14px;margin:8px 0;padding:10px 12px;border-radius:10px;background:var(--surface-2);line-height:1.45}.hgoi.lech{display:flex;flex-direction:column;gap:10px;border:1px solid var(--brass)}.mau{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #d9b95a;vertical-align:-2px}
 /* ---------- XU HƯỚNG TỪ KHÓA ---------- */
 :root{--x0:#1E6B5C;--x1:#C2412D;--x2:#3B6FB6;--x3:#B7861B}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--x0:#4FB39B;--x1:#F07A63;--x2:#7FA9E8;--x3:#E8B84A}}
@@ -569,10 +571,11 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
   <!-- HỒ SƠ -->
   <section class="view" id="v-ho-so" hidden>
     <div class="chips" id="hs-tabs" role="group" aria-label="Loại hồ sơ"><button type="button" data-act="hs-tab" data-v="bg">Báo giá</button><button type="button" data-act="hs-tab" data-v="dn">Đề nghị thanh toán</button><button type="button" data-act="hs-tab" data-v="hd">Hợp đồng</button><button type="button" data-act="hs-tab" data-v="bb">Biên bản bàn giao</button></div>
+    <div id="hs-goi" class="hgoi" hidden></div>
     <div id="hs-dx" hidden>
       <h2 id="hx-h"></h2>
       <label class="lab vxsrc">Lấy sẵn từ hồ sơ đã lưu<select class="field" id="hx-src"></select></label>
-      <div class="small muted">Bấm vào ô màu xanh nhạt để gõ. Các điều khoản đều sửa được.</div>
+      <div class="small muted">Bấm vào ô màu xanh nhạt để gõ. Phần không có ô là chữ cố định.</div>
       <div class="giay vb" id="hx-form"></div>
       <details class="hsd"><summary>Xem trước trang in A4</summary><div id="hx-prev"></div></details>
       <div class="hs2 hsx"><button class="btn primary" type="button" data-act="hx-word">Xuất file Word</button><button class="btn primary" type="button" data-act="hx-pdf">Xuất file PDF</button><button class="btn" type="button" data-act="hx-save" id="hx-luu">Lưu</button><button class="btn" type="button" data-act="hx-clear" id="hx-clear">Xóa trắng</button></div>
