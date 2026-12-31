@@ -101,12 +101,12 @@ window.sbhXuHuong=render;
 $("#v-xu-huong").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(b.id==="xh-upd"){const h=$("#xh-how");h.hidden=!h.hidden;b.setAttribute("aria-expanded",String(!h.hidden));return}
-  if("xmsg" in d){Promise.resolve().then(()=>navigator.clipboard.writeText(D.msg)).then(()=>{b.textContent="Đã sao chép, dán vào Claude";setTimeout(()=>{b.textContent="Sao chép lời nhắn"},2500)},()=>{const t=$("#xh-msg");t.hidden=false;t.focus();t.select()});return}
+  if("xmsg" in d){Promise.resolve().then(()=>window.sbhChep(D.msg)).then(()=>{b.textContent="Đã sao chép, dán vào Claude";setTimeout(()=>{b.textContent="Sao chép lời nhắn"},2500)},()=>{const t=$("#xh-msg");t.hidden=false;t.focus();t.select()});return}
   if(d.xh){tab=d.xh;put("sbh.xhTab",tab);render()}
   else if(d.xr){range=d.xr;rBieu()}
   else if(d.xk){const i=pick.indexOf(d.xk);if(i>=0){if(pick.filter(Boolean).length>1)pick[i]=null}else{const f=pick.findIndex(x=>!x);if(f>=0)pick[f]=d.xk;else if(pick.length<4)pick.push(d.xk)}rBieu()}
   else if("xcopy" in d){const p=plan(0),t=p.t+"\nTừ khóa: "+p.w,done=m=>{b.textContent=m;setTimeout(()=>{b.textContent="Sao chép chủ đề và từ khóa"},2000)};
-    Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>done("Đã sao chép"),()=>done("Chưa sao chép được, bấm giữ vào chữ ở trên"))}
+    Promise.resolve().then(()=>window.sbhChep(t)).then(()=>done("Đã sao chép"),()=>done("Chưa sao chép được, bấm giữ vào chữ ở trên"))}
 });
 $("#xh-sp").addEventListener("change",rKw);
 $("#xh-msg").value=D.msg;$("#xh-go").href="https://claude.ai/new?q="+encodeURIComponent(D.msg);

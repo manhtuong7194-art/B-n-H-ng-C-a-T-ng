@@ -2,6 +2,15 @@
 window.sbhStart=function(){
 "use strict";
 const $=(s,r=document)=>r.querySelector(s);
+window.sbhChep=async t=>{t=String(t);
+  try{await navigator.clipboard.writeText(t);return}catch(e){}
+  const a=document.activeElement,x=document.createElement("textarea");x.value=t;x.readOnly=true;x.setAttribute("aria-hidden","true");x.style.cssText="position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";document.body.append(x);
+  let ok=false;const h=e=>{e.clipboardData.setData("text/plain",t);e.preventDefault();ok=true};
+  x.focus({preventScroll:true});x.setSelectionRange(0,t.length);document.addEventListener("copy",h,true);
+  try{ok=document.execCommand("copy")&&ok}catch(e){ok=false}
+  document.removeEventListener("copy",h,true);x.remove();if(a&&a.focus)a.focus({preventScroll:true});
+  if(!ok)throw new Error("copy")};
+
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const N=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
 const fmtN=n=>Math.round(N(n)).toLocaleString("vi-VN");
@@ -306,7 +315,7 @@ function delVid(b){
 function closeVid(){$("#vid").hidden=true}
 async function copyVid(b){
   const u=b.dataset.u;let ok=false;
-  try{await navigator.clipboard.writeText(u);ok=true}catch(e){const t=document.createElement("textarea");t.value=u;t.readOnly=true;t.style.cssText="position:fixed;opacity:0";$("#vid").append(t);t.select();try{ok=document.execCommand("copy")}catch(x){}t.remove()}
+  try{await window.sbhChep(u);ok=true}catch(e){const t=document.createElement("textarea");t.value=u;t.readOnly=true;t.style.cssText="position:fixed;opacity:0";$("#vid").append(t);t.select();try{ok=document.execCommand("copy")}catch(x){}t.remove()}
   b.textContent=ok?"✓ Đã chép":"Chưa chép được";clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent="Sao chép"},2000);
 }
 $("#vid").addEventListener("click",e=>{if(e.target.id==="vid"&&!vidEdit)closeVid()});
@@ -573,7 +582,7 @@ function donCard(o,d){
 function donCopy(t,ok){
   const bad=()=>{const b=$("#don-box");b.value=t;b.hidden=false;b.focus();b.select();toast("Bấm giữ vào ô chữ, chọn Sao chép")};
   $("#don-box").hidden=true;
-  try{navigator.clipboard.writeText(t).then(()=>toast(ok),bad)}catch(e){bad()}
+  try{window.sbhChep(t).then(()=>toast(ok),bad)}catch(e){bad()}
 }
 function donReset(){don=donNew();donOpen=-1;donCat="";$("#don-q").value="";donDraft();donFill();donPick()}
 function donSave(){
@@ -1263,7 +1272,7 @@ async function copyVon(i){
   const doan=g=>vonText(g.l,N(vonCu[g.ck])).text,g=vonNhom[i];
   const t=i==null?vonNhom.map(g=>vonTen(g.k).toUpperCase()+"\n"+doan(g)).join("\n\n"):g?doan(g):"";
   if(!t)return toast("Chưa có món nào để sao chép");
-  try{await navigator.clipboard.writeText(t);toast(i==null?"Đã sao chép tất cả các kho":`Đã sao chép ${g.k?"đoạn kho "+g.k:"đoạn chưa chọn kho"}`)}
+  try{await window.sbhChep(t);toast(i==null?"Đã sao chép tất cả các kho":`Đã sao chép ${g.k?"đoạn kho "+g.k:"đoạn chưa chọn kho"}`)}
   catch(e){const el=$("#von-text");el.value=t;el.hidden=false;el.focus();el.select();toast("Bấm giữ vào ô chữ → Sao chép")}
 }
 let dashP=(()=>{const p=lsGet("sbh.dashP");return ["month","prev","year","all"].includes(p)?p:"month"})();
@@ -1587,7 +1596,7 @@ function syncStart(){
   setInterval(()=>{if(!document.hidden)syncKick(0)},60000);
   $("#sy-go").addEventListener("click",syncConnect);
   $("#sy-now").addEventListener("click",()=>syncNow());
-  $("#sy-copy").addEventListener("click",async()=>{const c=syncCode();try{await navigator.clipboard.writeText(c);toast("Đã sao chép. Dán vào app trên máy kia")}catch(e){const t=$("#sy-code");t.hidden=false;t.value=c;t.select()}});
+  $("#sy-copy").addEventListener("click",async()=>{const c=syncCode();try{await window.sbhChep(c);toast("Đã sao chép. Dán vào app trên máy kia")}catch(e){const t=$("#sy-code");t.hidden=false;t.value=c;t.select()}});
   $("#sy-dis").addEventListener("click",e=>{const b=e.currentTarget;if(b.dataset.sure){delete b.dataset.sure;b.textContent="Ngắt kết nối";syncOff()}else{b.dataset.sure=1;b.textContent="Bấm lần nữa để ngắt";setTimeout(()=>{delete b.dataset.sure;b.textContent="Ngắt kết nối"},4000)}});
   syncKick(100);
 }
@@ -1598,7 +1607,7 @@ async function doCopy(){
   const clean=v=>String(v??"").replace(/[\t\r\n]+/g," ");
   const text=rows.map(({s,priceCol})=>[dmy(s.date),clean(s.sp),clean(s.qc),N(s.sl),priceCol==null?"":N(priceCol),N(s.gt)||"",clean(s.note)].join("\t")).join("\n");
   const box=$("#ex-box");box.value=text;
-  try{await navigator.clipboard.writeText(text);box.hidden=true;toast(`Đã sao chép ${rows.length} dòng`)}
+  try{await window.sbhChep(text);box.hidden=true;toast(`Đã sao chép ${rows.length} dòng`)}
   catch(e){box.hidden=false;box.focus();box.select();toast("Bấm giữ vào ô bên dưới → Sao chép")}
 }
 function renderCatalog(){
