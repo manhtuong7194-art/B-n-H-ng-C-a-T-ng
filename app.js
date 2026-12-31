@@ -342,7 +342,7 @@ function openSheet(opts){
     $("#f-save").textContent="Lưu thay đổi";$("#f-del").hidden=false;
   }else{
     const it=findItem(sp,opts.qc);const p=priceAt(it,opts.date);
-    $("#f-sl").value=1;$("#f-gb").value=p.gb;$("#f-gt").value="";$("#f-note").value="";setKh("moi");setKho("");
+    $("#f-sl").value=1;$("#f-gb").value=p.gb;$("#f-gt").value="";$("#f-note").value="";setKh("moi");setKho("Nhi");
     $("#f-save").textContent="Thêm vào ngày";$("#f-del").hidden=true;
   }
   $("#f-del").textContent="Xóa món này";$("#f-err").textContent="";
