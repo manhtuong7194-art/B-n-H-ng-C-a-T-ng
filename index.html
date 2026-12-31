@@ -308,12 +308,17 @@ nav.tabs a{text-align:center;line-height:1.25}@media (max-width:480px){nav.tabs 
 /* ---------- HỒ SƠ ---------- */
 #hs-form h3{margin:4px 0 -4px;font-size:15px}#hs-form .lab{display:block;margin:0;min-width:0}#hs-form .lab .field{margin-top:4px;width:100%;min-width:0}
 .dform>.hs2,.hs2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.hsx{margin-top:12px}
-#hs-items{gap:12px!important}.hsi{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}.hsg{display:grid;grid-template-columns:64px 76px minmax(0,1fr);gap:8px}
-.hsa{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.hsa img{width:56px;height:56px;object-fit:cover;border-radius:8px}.hsa label.btn{display:grid;place-items:center}
-#hs-pick:not([hidden]){display:flex;flex-direction:column;gap:8px;border:1px solid var(--accent);border-radius:10px;padding:10px}
-#hs-cats button[aria-pressed="true"],#hs-tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#hs-tabs{margin-bottom:4px}#hs-tabs button{min-height:44px;padding-inline:14px}
+.dform>.hbang{display:block;overflow-x:auto;margin-inline:-14px;-webkit-overflow-scrolling:touch}
+.hstb{border-collapse:collapse;width:100%;min-width:520px;font-size:13.5px;table-layout:fixed}.hstb th,.hstb td{border:1px solid var(--line);padding:0}.hstb th{background:var(--surface-2);padding:8px 3px;font-size:12px;font-weight:700;text-align:center}
+.hstb th:nth-child(1){width:28px}.hstb th:nth-child(3){width:42px}.hstb th:nth-child(4){width:40px}.hstb th:nth-child(5){width:66px}.hstb th:nth-child(6){width:80px}.hstb th:nth-child(7){width:66px}.hstb th:nth-child(8){width:28px}
+.hstb .c{text-align:center}.hstb .r{text-align:right}.hstb td.r{padding-inline:4px}.hstb tfoot td{padding:8px 6px;font-weight:700}
+.hc{display:block;width:100%;min-height:56px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:8px 4px;border-radius:0;-moz-appearance:textfield}.hc::-webkit-inner-spin-button{display:none}textarea.hc{resize:none;overflow:hidden;font-weight:600;line-height:1.35}.hc::placeholder{color:var(--muted);font-weight:400;opacity:.7}.hc:focus{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
+.hanh{position:relative;display:grid;place-items:center;min-height:56px}.hanh label{position:relative;display:grid;place-items:center;width:58px;min-height:52px;border:1px dashed var(--accent);border-radius:8px;color:var(--accent);font-size:12px;font-weight:600;margin:4px 0;overflow:hidden;cursor:pointer}.hanh label.co{border:0}.hanh img{width:58px;height:64px;object-fit:contain;display:block}.hanh input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}.hanh label:focus-within{outline:2px solid var(--accent)}
+.hanh button{position:absolute;top:0;right:0;width:26px;height:26px;border:0;border-radius:13px;background:var(--surface);color:var(--ink);font-size:12px;box-shadow:0 1px 3px rgba(0,0,0,.4)}.hxoa{width:27px;padding:0;min-height:56px;border:0;background:none;color:var(--muted)}
+#hs-tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}#hs-tabs{margin-bottom:4px}#hs-tabs button{min-height:44px;padding-inline:14px}
 #hs-prev,#hs-saved{display:flex;flex-direction:column;gap:14px}.hs-page{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:4px;font-family:"HoSo","Times New Roman",serif;fill:#000}
 @media (max-width:480px){nav.tabs a{font-size:9.5px;letter-spacing:-.02em}}
+@media (pointer:coarse){.hc{font-size:16px}.hstb{min-width:580px}.hstb th:nth-child(5){width:80px}.hstb th:nth-child(6){width:88px}.hstb th:nth-child(8){width:36px}.hxoa{width:35px}}
 /* ---------- XU HƯỚNG TỪ KHÓA ---------- */
 :root{--x0:#1E6B5C;--x1:#C2412D;--x2:#3B6FB6;--x3:#B7861B}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--x0:#4FB39B;--x1:#F07A63;--x2:#7FA9E8;--x3:#E8B84A}}
@@ -558,8 +563,9 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
         <div class="hs2"><label class="lab">Điện thoại<input class="field" data-hf="dt" type="tel" autocomplete="off"></label><label class="lab">Fax<input class="field" data-hf="fax" autocomplete="off"></label></div>
         <label class="lab">Email<input class="field" data-hf="mail" type="email" autocomplete="off"></label>
         <h3>Hàng hóa</h3>
-        <div id="hs-items"></div>
-        <button class="btn block" type="button" data-act="hs-more">+ Thêm món</button>
+        <div class="small muted">Đơn giá gõ theo nghìn: 1150 là 1.150.000đ. Trên điện thoại, vuốt ngang bảng để thấy cột ảnh.</div>
+        <div class="hbang"><table class="hstb"><thead><tr><th>STT</th><th>Tên vật tư hàng hóa, qui cách</th><th>ĐVT</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th><th>Ảnh</th><th aria-label="Xóa"></th></tr></thead><tbody id="hs-rows"></tbody><tfoot id="hs-foot"></tfoot></table></div>
+        <button class="btn block" type="button" data-act="hs-more">+ Thêm dòng</button>
         <div><div class="lab">Thuế VAT</div><div class="seg" id="hs-vat" role="group" aria-label="Thuế VAT"><button type="button" data-act="hs-vat" data-v="0">Không ghi</button><button type="button" data-act="hs-vat" data-v="8">8%</button><button type="button" data-act="hs-vat" data-v="10">10%</button></div><div class="small down" id="hs-vat-n" hidden>Mức 8% chỉ áp dụng đến hết 31/12/2026, trừ khi có gia hạn mới. Hỏi lại kế toán trước khi gửi.</div></div>
         <h3>Điều khoản</h3>
         <label class="lab">Ghi chú<input class="field" data-hf="gchu" autocomplete="off"></label>
@@ -569,11 +575,6 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
         <h3>Người báo giá</h3>
         <div class="hs2"><label class="lab">Tên<input class="field" data-hf="nv" autocomplete="off"></label><label class="lab">Số điện thoại<input class="field" data-hf="nvdt" type="tel" autocomplete="off"></label></div>
         <label class="lab">Email<input class="field" data-hf="nvmail" type="email" autocomplete="off"></label>
-        <div id="hs-pick" hidden>
-          <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="field" id="hs-q" type="search" placeholder="Tìm sản phẩm…" autocomplete="off" aria-label="Tìm sản phẩm cho báo giá"></div>
-          <div class="chips" id="hs-cats" role="group" aria-label="Nhóm sản phẩm"></div>
-          <div class="dlist" id="hs-list" hidden></div>
-        </div>
       </div>
       <h2>Xem trước (khổ A4)</h2>
       <div id="hs-prev"></div>
