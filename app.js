@@ -1228,19 +1228,43 @@ function vonText(list,prev){
   if(prev>0)t+=" +"+kfmt(prev)+"= "+kfmt(tot+prev);
   return {text:t+" ("+dd+")",tot};
 }
+/* mỗi kho một đoạn riêng để tính tiền với kho đó */
+const vonCu={};                                             // số cũ gõ thêm, theo ngày + kho
+let vonNhom=[],vonSig="";
+function vonChia(list){
+  const m=new Map();for(const s of list){const k=s.kho||"";if(!m.has(k))m.set(k,[]);m.get(k).push(s)}
+  const tt=k=>k===""?999:KHO.includes(k)?KHO.indexOf(k):500;
+  return [...m].sort((a,b)=>tt(a[0])-tt(b[0])).map(([k,l])=>({k,l,ck:curDate+"|"+k}));
+}
+const vonTen=k=>k?"Kho "+k:"Chưa chọn kho";
 function renderVon(list){
   const card=$("#von-card");if(!card)return;
-  const prev=N($("#von-prev").value),r=vonText(list,prev);
-  $("#von-text").value=r.text||"Chưa có món nào bán trong ngày này.";$("#von-text").hidden=true;
-  if(r.text){const fin=kfmt(prev>0?r.tot+prev:r.tot),i=r.text.lastIndexOf(fin);
-    $("#von-view").innerHTML=i<0?esc(r.text):esc(r.text.slice(0,i))+`<b class="vtot">${esc(fin)}</b>`+esc(r.text.slice(i+fin.length));}
-  else $("#von-view").innerHTML=`<span class="muted">Chưa có món nào bán trong ngày này.</span>`;
-  $("#von-sum").innerHTML=r.text?`Tiền vốn ngày: <span class="vtot num">${esc(kfmt(r.tot))}</span>${prev>0?` · cộng dồn: <span class="vtot num">${esc(kfmt(r.tot+prev))}</span>`:""}`:"";
+  vonNhom=vonChia(list);$("#von-text").hidden=true;
+  const sig=curDate+"|"+vonNhom.map(g=>g.k).join("|");
+  if(sig!==vonSig||!vonNhom.length){vonSig=sig;                // chỉ dựng lại khung khi đổi ngày hoặc đổi nhóm kho, để không mất chỗ đang gõ
+    $("#von-list").innerHTML=vonNhom.length?vonNhom.map((g,i)=>`<div class="vkho"><div class="row between"><b>${esc(vonTen(g.k))}</b><span class="small muted num" id="von-n${i}"></span></div>
+      ${g.k?"":`<div class="small muted">Bấm vào món ở phần Đã bán phía trên để chọn kho, app sẽ xếp vào đúng kho.</div>`}
+      <div class="vtext num von-view" id="von-v${i}" role="group" aria-label="Tiền vốn ${esc(vonTen(g.k))}"></div>
+      <div><label class="lab" for="von-p${i}">Cộng thêm số cũ (nghìn đ, nếu có)</label><input class="field num" id="von-p${i}" data-von="${i}" type="number" inputmode="decimal" min="0" step="any" placeholder="Ví dụ: 19930" value="${esc(vonCu[g.ck]||"")}"></div>
+      <div class="small" id="von-s${i}"></div>
+      <button class="btn primary block" type="button" data-act="von-copy" data-i="${i}">Sao chép ${g.k?"đoạn kho "+esc(g.k):"đoạn chưa chọn kho"}</button></div>`).join("")
+      :`<div class="vtext num von-view"><span class="muted">Chưa có món nào bán trong ngày này.</span></div>`}
+  vonNhom.forEach((g,i)=>vonDien(g,i));
+  const n=vonNhom.length;$("#von-all").hidden=n<2;
+  $("#von-tong").innerHTML=n>1?`Tiền vốn cả ngày (${n} nhóm): <span class="vtot num">${esc(kfmt(vonNhom.reduce((a,g)=>a+vonText(g.l,0).tot,0)))}</span>`:"";
 }
-async function copyVon(){
-  const t=$("#von-text").value;if(!t||t.startsWith("Chưa có"))return toast("Chưa có món nào để sao chép");
-  try{await navigator.clipboard.writeText(t);toast("Đã sao chép – dán vào Zalo/tin nhắn")}
-  catch(e){const el=$("#von-text");el.hidden=false;el.focus();el.select();toast("Bấm giữ vào ô chữ → Sao chép")}
+function vonDien(g,i){
+  const prev=N(vonCu[g.ck]),r=vonText(g.l,prev),fin=kfmt(prev>0?r.tot+prev:r.tot),j=r.text.lastIndexOf(fin);
+  $("#von-n"+i).textContent=fmtN(g.l.reduce((a,s)=>a+N(s.sl),0))+" cái";
+  $("#von-v"+i).innerHTML=j<0?esc(r.text):esc(r.text.slice(0,j))+`<b class="vtot">${esc(fin)}</b>`+esc(r.text.slice(j+fin.length));
+  $("#von-s"+i).innerHTML=`Tiền vốn ngày: <span class="vtot num">${esc(kfmt(r.tot))}</span>${prev>0?` · cộng dồn: <span class="vtot num">${esc(kfmt(r.tot+prev))}</span>`:""}`;
+}
+async function copyVon(i){
+  const doan=g=>vonText(g.l,N(vonCu[g.ck])).text,g=vonNhom[i];
+  const t=i==null?vonNhom.map(g=>vonTen(g.k).toUpperCase()+"\n"+doan(g)).join("\n\n"):g?doan(g):"";
+  if(!t)return toast("Chưa có món nào để sao chép");
+  try{await navigator.clipboard.writeText(t);toast(i==null?"Đã sao chép tất cả các kho":`Đã sao chép ${g.k?"đoạn kho "+g.k:"đoạn chưa chọn kho"}`)}
+  catch(e){const el=$("#von-text");el.value=t;el.hidden=false;el.focus();el.select();toast("Bấm giữ vào ô chữ → Sao chép")}
 }
 let dashP=(()=>{const p=lsGet("sbh.dashP");return ["month","prev","year","all"].includes(p)?p:"month"})();
 function niceMax(v){const st=Math.max(1,v)/4,p=10**Math.floor(Math.log10(st));for(const k of [1,2,2.5,5,10])if(k*p>=st)return k*p*4;return 40*p}
@@ -1746,7 +1770,7 @@ document.addEventListener("click",e=>{
   else if(a==="cat-save"){saveCatPrice(el.dataset.k)}
   else if(a==="cat-reset"){resetCatPrice(el.dataset.k)}
   else if(a==="np-add"){addProduct()}
-  else if(a==="von-copy"){copyVon()}
+  else if(a==="von-copy"){copyVon(el.dataset.i==null?null:+el.dataset.i)}
   else if(a==="kh"){setKh(el.dataset.kh)}
   else if(a==="dper"){dashP=el.dataset.p;lsSet("sbh.dashP",dashP);renderDash()}
   else if(a==="imp-apply"){applyImport()}
@@ -1764,7 +1788,7 @@ for(const id of ["don-date-in","ban-date-in","ngay-date-in"])$("#"+id).addEventL
 for(const id of ["f-sl","f-gb","f-gt","f-qc","f-date"])$("#"+id).addEventListener("input",updatePreview);
 $("#f-qc").addEventListener("change",()=>{const it=findItem(edit.sp,$("#f-qc").value);if(it)$("#f-gb").value=priceAt(it,$("#f-date").value||curDate).gb;updatePreview()});
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closeSheet()});
-$("#von-prev").addEventListener("input",()=>renderVon((days[curDate]||{}).sales||[]));
+$("#von-list").addEventListener("input",e=>{const i=e.target.dataset.von;if(i==null||!vonNhom[i])return;vonCu[vonNhom[i].ck]=e.target.value;vonDien(vonNhom[i],i)});
 $("#pin").addEventListener("click",e=>{if(e.target.id==="pin")closePin()});
 $("#pin-in").addEventListener("keydown",e=>{if(e.key==="Enter")confirmPin()});
 $("#pin-in").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"");$("#pin-err").textContent="";if(v.length>=6)confirmPin()});

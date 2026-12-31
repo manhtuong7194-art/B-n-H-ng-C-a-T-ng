@@ -155,8 +155,9 @@ label.lab{display:block;font-size:12px;font-weight:600;color:var(--muted);margin
 .sale-del svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vtext{width:100%;min-height:96px;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.5;resize:vertical;white-space:pre-wrap}
 .vtot{color:var(--bad);font-weight:700}
-#von-view .vtot{font-weight:800;font-size:1.08em}
-#von-view{min-height:0;resize:none;user-select:text;-webkit-user-select:text}
+.von-view .vtot{font-weight:800;font-size:1.08em}
+#von-list{display:flex;flex-direction:column;gap:18px}.vkho{display:flex;flex-direction:column;gap:10px}.vkho+.vkho{border-top:1px solid var(--line);padding-top:18px}#von-all[hidden]{display:none}
+.von-view{min-height:0;resize:none;user-select:text;-webkit-user-select:text}
 .lockline{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
 .lockline button{border:0;background:none;color:var(--accent);font-weight:600;font-size:13px;padding:6px 0;min-height:36px}
 .pin{text-align:center}
@@ -454,14 +455,13 @@ table.xheat th:first-child,table.xheat td:first-child{text-align:left!important;
     <h2 id="sales-h">Đã bán</h2>
     <div class="lockline" id="lockline" hidden></div>
     <div class="sales" id="sales"></div>
-    <h2>Tổng kết tiền vốn (gửi nhà cung cấp)</h2>
+    <h2>Tổng kết tiền vốn theo kho</h2>
     <div class="card" style="display:flex;flex-direction:column;gap:10px" id="von-card">
-      <div class="small muted">Tính theo <b>giá nhập</b> lúc bán. Số đứng trước tên là số lượng; trong ngoặc là giá nhập (2 cái trở lên ghi 2*giá).</div>
-      <div class="vtext num" id="von-view" aria-label="Đoạn tổng kết tiền vốn"></div>
+      <div class="small muted">Tính theo <b>giá nhập</b> lúc bán. Số đứng trước tên là số lượng; trong ngoặc là giá nhập (2 cái trở lên ghi 2*giá). Mỗi kho một đoạn riêng để tính tiền với kho đó.</div>
+      <div id="von-list"></div>
+      <div class="small" id="von-tong"></div>
+      <button class="btn block" type="button" data-act="von-copy" id="von-all" hidden>Sao chép tất cả các kho</button>
       <textarea class="vtext num" id="von-text" readonly hidden aria-label="Đoạn tổng kết tiền vốn để sao chép"></textarea>
-      <div><label class="lab" for="von-prev">Cộng thêm số cũ (nghìn đ, nếu có)</label><input class="field num" id="von-prev" type="number" inputmode="decimal" min="0" step="any" placeholder="Ví dụ: 19930"></div>
-      <div class="small" id="von-sum"></div>
-      <button class="btn primary block" data-act="von-copy">Sao chép đoạn văn bản</button>
     </div>
   </section>
 
