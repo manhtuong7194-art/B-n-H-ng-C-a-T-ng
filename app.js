@@ -679,12 +679,14 @@ const hsDraft=()=>lsSet("sbh.hs",JSON.stringify(hs));
 const hsKey=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const hsSrc=a=>!a?"":a.d&&hsKey.test(a.d)?a.d:a.p&&/^(img\/)?[\w-]+\.jpg$/.test(a.p)?a.p:"";
 function hsGia(v){let n=Number(String(v??"").trim().replace(/[.,\s](?=\d{3}(?!\d))/g,"").replace(",","."));if(!Number.isFinite(n))return 0;return Math.round(n>=100000?n:n*1000)}   // 1150 hay 1150000 đều ra 1.150.000đ
-const hsTien=n=>Math.round(n).toLocaleString("en-US");
+const hsTien=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,".");   // dấu chấm ngăn hàng nghìn
 const hsDmy=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(8)+"/"+s.slice(5,7)+"/"+s.slice(0,4):"";
 function hsTinh(o){const l=o.items.filter(x=>String(x.ten).trim()).map(x=>({...x,ten:String(x.ten).trim(),sl:N(x.sl),dg:hsGia(x.gia),tt:Math.round(N(x.sl)*hsGia(x.gia))})),cong=l.reduce((t,x)=>t+x.tt,0),vat=Math.round(cong*N(o.vat)/100);return {l,cong,vat,tong:cong+vat}}
 function hsGhi(o){return [["Ghi chú: ",o.gchu],["Địa điểm giao hàng: ",o.noi],["Thời gian giao hàng dự kiến: ",o.tg],["Bảng báo giá có giá trị trong vòng: ",one(o.han)&&(/^\d+$/.test(one(o.han))?one(o.han)+" ngày kể từ ngày báo giá":one(o.han))],["Phương thức thanh toán: ",o.tt]].filter(x=>one(x[1])).map(x=>x[0]+one(x[1])).concat("Xin trân trọng cảm ơn và mong sớm nhận được thông tin trả lời từ Quý công ty.")}
 const hsDau=o=>[["Kính gửi: "+one(o.kh),"NV báo giá: "+one(o.nv),1],["Địa chỉ: "+one(o.dc),"Số điện thoại: "+one(o.nvdt)],["","Số báo giá: "+one(o.so)],["Điện thoại: "+one(o.dt)+(one(o.fax)?"      Fax: "+one(o.fax):""),"Ngày báo giá: "+hsDmy(o.ngay)],["Email: "+one(o.mail),"Email: "+one(o.nvmail)]];
-const HS_CHAO="Theo đề nghị của quý công ty, chúng tôi hân hạnh gửi bảng báo giá như sau:",HS_COT=["STT","Tên vật tư hàng hóa, qui cách","ĐVT","Số lượng","Đơn giá","Thành tiền","Ghi chú"],HS_W=[28,203,34,50,66,74,68];
+const HS_CHAO="Theo đề nghị của quý công ty, chúng tôi hân hạnh gửi bảng báo giá như sau:",HS_COT=["STT","Tên vật tư hàng hóa, qui cách","ĐVT","Số lượng","Đơn giá","Thành tiền","Ghi chú"],HS_W=[35,150,36,42,68,74,62],HS_C1=268;
+/* cỡ chữ theo thông lệ văn bản: Times New Roman, tiêu đề 16 đậm, nội dung 13, trong bảng 12; lề trên dưới 20 mm, trái 30 mm, phải 15 mm */
+const HZ={tieu:16,nd:13,bang:12};
 
 /* phông chữ: đọc bảng cmap, hmtx để đo chữ và nhúng vào PDF */
 const HSF={};
@@ -719,37 +721,38 @@ function hsShrink(src,max,q){return new Promise((ok,no)=>{const im=new Image();i
 const hsB64=u=>{const s=atob(u.slice(u.indexOf(",")+1)),b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b};
 async function hsLoadImgs(o){for(const x of o.items){const s=hsSrc(x.anh);if(s&&!hsImgs.has(s))try{const r=await hsShrink(s,480,.82);hsImgs.set(s,{...r,bytes:hsB64(r.url),n:hsImgs.size+1})}catch(e){}}}
 
-const HSP={w:595.28,h:841.89,m:36};
+const HSP={w:595.28,h:841.89,l:85.04,t:56.69,b:56.69};
 function hsLayout(o){
-  const M=HSP.m,W=HS_W.reduce((a,b)=>a+b,0),X=(HSP.w-W)/2,pages=[],q=hsTinh(o);let ops,y;
-  const page=()=>{ops=[];pages.push(ops);y=M},room=h=>{if(y+h>HSP.h-M){page();return true}return false};
-  const tx=(s,x,yy,z,f="r",a="l",mw=0)=>{s=hsClean(s);if(!s)return;const l=hsLen(s,f,z);ops.push({t:"x",s,x:a==="c"?x+(mw-l)/2:a==="r"?x+mw-l:x,y:yy,z,f,w:l})};
+  const W=HS_W.reduce((a,b)=>a+b,0),X=HSP.l,pages=[],q=hsTinh(o),B=HZ.bang,ND=HZ.nd,LB=14.5,LN=18;let ops,y;
+  const page=()=>{ops=[];pages.push(ops);y=HSP.t},room=h=>{if(y+h>HSP.h-HSP.b){page();return true}return false};
+  const tx=(s,x,yy,z,f="r",a="l",mw=0)=>{s=hsClean(s);if(!s)return;let l=hsLen(s,f,z);if(mw&&l>mw){z=Math.floor(z*mw/l*10)/10;l=hsLen(s,f,z)}ops.push({t:"x",s,x:a==="c"?x+(mw-l)/2:a==="r"?x+mw-l:x,y:yy,z,f,w:l})};
   const ln=(x1,y1,x2,y2,d)=>ops.push({t:"l",x1,y1,x2,y2,d});
+  const cell=(L,x,w,y0,h,z,f,a)=>{const b=y0+h/2+z*.33-(L.length-1)*LB/2;L.forEach((s,k)=>tx(s,x+4,b+k*LB,z,f,a,w-8))};   // chữ canh giữa theo chiều cao ô
   page();
-  for(const l of hsWrap(o.tieu,"b",20,W)){y+=22;tx(l,X,y,20,"b","c",W)}y+=10;
-  // khung thông tin hai cột
-  const c1=348,c2=W-c1,D=hsDau(o),dc=hsWrap(D[1][0],"r",11,c1-8);if(dc.length>1){D[1][0]=dc[0];D[2][0]=dc.slice(1).join(" ")}
+  for(const l of hsWrap(o.tieu,"b",HZ.tieu,W)){tx(l,X,y+HZ.tieu*.8,HZ.tieu,"b","c",W);y+=21}y+=9;
+  const c1=HS_C1,c2=W-c1,D=hsDau(o),dc=hsWrap(D[1][0],"r",B,c1-8);if(dc.length>1){D[1][0]=dc[0];D[2][0]=dc.slice(1).join(" ")}
   const top=y;ln(X,y,X+W,y);
-  D.forEach((r,i)=>{const f=r[2]?"b":"r",a=hsWrap(r[0],f,11,c1-8),b=hsWrap(r[1],f,11,c2-8),n=Math.max(a.length,b.length),h=(r[2]?20:16.5)+(n-1)*13.5,y0=y+(r[2]?13.5:12);a.forEach((s,k)=>tx(s,X+4,y0+k*13.5,11,f));b.forEach((s,k)=>tx(s,X+c1+4,y0+k*13.5,11,f));y+=h;ln(X,y,X+W,y,i<D.length-1)});
+  D.forEach((r,i)=>{const f=r[2]?"b":"r",a=hsWrap(r[0],f,B,c1-8),b=hsWrap(r[1],f,B,c2-8),h=Math.max(a.length,b.length)*LB+6;cell(a,X,c1,y,h,B,f,"l");cell(b,X+c1,c2,y,h,B,f,"l");y+=h;ln(X,y,X+W,y,i<D.length-1)});
   for(const x of [X,X+c1,X+W])ln(x,top,x,y);
-  y+=18;tx(HS_CHAO,X,y,11);y+=8;
+  y+=9;for(const l of hsWrap(HS_CHAO,"r",ND,W)){y+=LN;tx(l,X,y-4.5,ND)}y+=6;
   const xs=[X];HS_W.forEach(w=>xs.push(xs[xs.length-1]+w));
-  const head=()=>{ops.push({t:"r",x:X,y,w:W,h:20});ln(X,y,X+W,y);HS_COT.forEach((s,i)=>tx(s,xs[i],y+13.8,10.5,"b","c",HS_W[i]));xs.forEach(x=>ln(x,y,x,y+20));y+=20;ln(X,y,X+W,y)};
-  room(90);head();
+  const HL=HS_COT.map((s,i)=>hsWrap(s,"b",B,HS_W[i]-6)),hh=Math.max(...HL.map(l=>l.length))*LB+8;
+  const head=()=>{ops.push({t:"r",x:X,y,w:W,h:hh});ln(X,y,X+W,y);HL.forEach((l,i)=>cell(l,xs[i]-1,HS_W[i]+2,y,hh,B,"b","c"));xs.forEach(x=>ln(x,y,x,y+hh));y+=hh;ln(X,y,X+W,y)};
+  room(100);head();
   q.l.forEach((r,i)=>{
-    const t=hsWrap(r.ten,"b",11,HS_W[1]-10),im=hsImgs.get(hsSrc(r.anh)),gc=one(r.gc)?hsWrap(r.gc,"r",10,HS_W[6]-6):[],iw=HS_W[6]-8;let w=0,h0=0;
-    if(im){const k=Math.min(iw/im.w,78/im.h);w=im.w*k;h0=im.h*k}
-    const h=Math.max(30,t.length*13.5+12,(im?h0+8:0)+(gc.length?gc.length*12+6:0));
+    const t=hsWrap(r.ten,"r",B,HS_W[1]-8),dv=hsWrap(one(r.dvt),"r",B,HS_W[2]-6),im=hsImgs.get(hsSrc(r.anh)),gc=one(r.gc)?hsWrap(r.gc,"r",B,HS_W[6]-8):[],iw=HS_W[6]-8;let w=0,h0=0;
+    if(im){const k=Math.min(iw/im.w,80/im.h);w=im.w*k;h0=im.h*k}
+    const h=Math.max(28,t.length*LB+10,(im?h0+8:0)+gc.length*LB+(gc.length?6:0));
     if(room(h))head();
-    const mid=y+h/2+3.8;tx(String(i+1),xs[0],mid,11,"r","c",HS_W[0]);t.forEach((s,k)=>tx(s,xs[1]+5,mid-(t.length-1)*6.75+k*13.5,11,"b"));
-    tx(r.dvt,xs[2],mid,11,"r","c",HS_W[2]);tx(hsTien(r.sl),xs[3],mid,11,"r","c",HS_W[3]);tx(hsTien(r.dg),xs[4],mid,11,"r","r",HS_W[4]-5);tx(hsTien(r.tt),xs[5],mid,11,"r","r",HS_W[5]-5);
-    let yy=y+(h-(im?h0:0)-(gc.length?gc.length*12+(im?4:0):0))/2;if(im){ops.push({t:"i",x:xs[6]+(HS_W[6]-w)/2,y:yy,w,h:h0,im});yy+=h0+4}gc.forEach((s,k)=>tx(s,xs[6],yy+9.5+k*12,10,"r","c",HS_W[6]));
+    cell([String(i+1)],xs[0],HS_W[0],y,h,B,"r","c");cell(t,xs[1],HS_W[1],y,h,B,"r","l");cell(dv,xs[2]-1,HS_W[2]+2,y,h,B,"r","c");
+    [[hsTien(r.sl),"c"],[hsTien(r.dg),"r"],[hsTien(r.tt),"r"]].forEach(([s,a],k)=>cell([s],xs[3+k],HS_W[3+k],y,h,B,"r",a));
+    let yy=y+(h-h0-gc.length*LB)/2;if(im){ops.push({t:"i",x:xs[6]+(HS_W[6]-w)/2,y:yy,w,h:h0,im});yy+=h0}gc.forEach((s,k)=>tx(s,xs[6]+4,yy+11+k*LB,B,"r","c",HS_W[6]-8));
     xs.forEach(x=>ln(x,y,x,y+h));y+=h;ln(X,y,X+W,y)});
   const T=N(o.vat)>0?[["Cộng tiền hàng",q.cong],[`Thuế VAT (${N(o.vat)}%)`,q.vat],["Tổng cộng",q.tong]]:[["Tổng cộng",q.tong]];
-  room(T.length*18);T.forEach(([a,b])=>{tx(a,X,y+12.8,11,"b","c",xs[5]-X);tx(hsTien(b),xs[5],y+12.8,11,"b","r",HS_W[5]-5);for(const x of [X,xs[5],xs[6],X+W])ln(x,y,x,y+18);y+=18;ln(X,y,X+W,y)});
-  y+=5;const G=hsGhi(o).flatMap(g=>hsWrap(g,"r",10,W));for(const [i,l] of G.entries()){room(i===G.length-1?114:14);y+=14;tx(l,X,y,10)}
-  y+=24;tx("XÁC NHẬN ĐẶT HÀNG",X,y,10.5,"b","c",200);
-  if(pages.length>1)pages.forEach((p,i)=>{ops=p;tx(`Trang ${i+1}/${pages.length}`,X,HSP.h-20,9,"r","c",W)});
+  room(T.length*21);T.forEach(([a,b])=>{cell([a],X,xs[5]-X,y,21,B,"b","c");cell([hsTien(b)],xs[5],HS_W[5],y,21,B,"b","r");for(const x of [X,xs[5],xs[6],X+W])ln(x,y,x,y+21);y+=21;ln(X,y,X+W,y)});
+  y+=8;const G=hsGhi(o).flatMap(g=>hsWrap(g,"r",ND,W).map((l,k,a)=>[l,k===a.length-1?3:0]));G.forEach(([l,sp],i)=>{room(i===G.length-1?130:LN);y+=LN;tx(l,X,y-4.5,ND);y+=sp});
+  y+=26;tx("XÁC NHẬN ĐẶT HÀNG",X,y,ND,"b","c",200);
+  pages.forEach((p,i)=>{if(i){ops=p;tx(String(i+1),X,38,ND,"r","c",W)}});            // số trang ở giữa lề trên, không ghi trang đầu
   return pages;
 }
 const F2=n=>(Math.round(n*100)/100).toString();
@@ -795,21 +798,23 @@ function hsDocx(o){
   const bd=(n,v)=>`<w:${n} w:val="${v}" w:sz="4" w:space="0" w:color="000000"/>`;
   const tc=(w,c,{span=0,fill="",bs=""}={})=>`<w:tc><w:tcPr><w:tcW w:w="${Math.round(w*20)}" w:type="dxa"/>${span?`<w:gridSpan w:val="${span}"/>`:""}${bs?`<w:tcBorders>${bs}</w:tcBorders>`:""}${fill?`<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`:""}<w:vAlign w:val="center"/></w:tcPr>${c}</w:tc>`;
   const tr=(c,h,x="")=>`<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${h*20}" w:hRule="atLeast"/>${x}</w:trPr>${c}</w:tr>`;
-  const tbl=(ws,rows,inH="single")=>`<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((a,b)=>a+b,0)*20}" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>${bd("top","single")+bd("left","single")+bd("bottom","single")+bd("right","single")+bd("insideH",inH)+bd("insideV","single")}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w*20}"/>`).join("")}</w:tblGrid>${rows}</w:tbl>`;
-  const pic=im=>{let i=media.indexOf(im);if(i<0)i=media.push(im)-1;const k=Math.min(60/im.w,78/im.h),cx=Math.round(im.w*k*12700),cy=Math.round(im.h*k*12700),id=pic.n=(pic.n||0)+1;return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Anh ${id}" descr="Ảnh sản phẩm"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Anh ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIm${i+1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
+  const tbl=(ws,rows,inH="single")=>`<w:tbl><w:tblPr><w:tblW w:w="${ws.reduce((a,b)=>a+b,0)*20}" w:type="dxa"/><w:tblInd w:w="0" w:type="dxa"/><w:tblBorders>${bd("top","single")+bd("left","single")+bd("bottom","single")+bd("right","single")+bd("insideH",inH)+bd("insideV","single")}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w*20}"/>`).join("")}</w:tblGrid>${rows}</w:tbl>`;
+  const pic=im=>{let i=media.indexOf(im);if(i<0)i=media.push(im)-1;const k=Math.min(53/im.w,80/im.h),cx=Math.round(im.w*k*12700),cy=Math.round(im.h*k*12700),id=pic.n=(pic.n||0)+1;return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Anh ${id}" descr="Ảnh sản phẩm"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="Anh ${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIm${i+1}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
   const cw=HS_W.slice();
-  const dau=tbl([348,175],hsDau(o).filter(r=>r[0]||r[1]).map(r=>tr(tc(348,p(run(r[0],11,r[2])))+tc(175,p(run(r[1],11,r[2]))),r[2]?20:16.5)).join(""),"dashed");
-  const rows=tr(HS_COT.map((s,i)=>tc(cw[i],p(run(s,10.5,1),"center"),{fill:"F0F0F0"})).join(""),20,"<w:tblHeader/>")
-    +q.l.map((r,i)=>{const im=hsImgs.get(hsSrc(r.anh)),g=(im?p(pic(im),"center"):"")+(one(r.gc)||!im?p(run(one(r.gc),10),"center"):"");return tr(tc(cw[0],p(run(i+1,11),"center"))+tc(cw[1],p(run(r.ten,11,1)))+tc(cw[2],p(run(one(r.dvt),11),"center"))+tc(cw[3],p(run(hsTien(r.sl),11),"center"))+tc(cw[4],p(run(hsTien(r.dg),11),"right"))+tc(cw[5],p(run(hsTien(r.tt),11),"right"))+tc(cw[6],g),30)}).join("")
-    +(N(o.vat)>0?[["Cộng tiền hàng",q.cong],[`Thuế VAT (${N(o.vat)}%)`,q.vat],["Tổng cộng",q.tong]]:[["Tổng cộng",q.tong]]).map(([a,b])=>tr(tc(cw.slice(0,5).reduce((x,y)=>x+y,0),p(run(a,11,1),"center"),{span:5})+tc(cw[5],p(run(hsTien(b),11,1),"right"))+tc(cw[6],p("")),18)).join("");
-  const kn="<w:keepNext/>",sp=(b,a)=>`<w:spacing w:before="${b*20}" w:after="${a*20}"/>`;
-  const body=p(run(o.tieu,20,1),"center",sp(0,8))+dau+p(run(HS_CHAO,11),"left",sp(8,5))+tbl(cw,rows)+hsGhi(o).map((g,i)=>p(run(g,10),"left",(i>=hsGhi(o).length-2?kn:"")+sp(i?2:6,0))).join("")+`<w:p><w:pPr><w:spacing w:before="280"/><w:ind w:right="6460"/><w:jc w:val="center"/></w:pPr>${run("XÁC NHẬN ĐẶT HÀNG",10.5,1)}</w:p>`;
+  const C2=HS_W.reduce((a,b)=>a+b,0)-HS_C1,B=HZ.bang,ND=HZ.nd;
+  const dau=tbl([HS_C1,C2],hsDau(o).map(r=>tr(tc(HS_C1,p(run(r[0],B,r[2])))+tc(C2,p(run(r[1],B,r[2]))),20)).join(""),"dashed");
+  const rows=tr(HS_COT.map((s,i)=>tc(cw[i],p(run(s,B,1),"center"),{fill:"F0F0F0"})).join(""),22,"<w:tblHeader/>")
+    +q.l.map((r,i)=>{const im=hsImgs.get(hsSrc(r.anh)),g=(im?p(pic(im),"center"):"")+(one(r.gc)||!im?p(run(one(r.gc),B),"center"):"");return tr(tc(cw[0],p(run(i+1,B),"center"))+tc(cw[1],p(run(r.ten,B)))+tc(cw[2],p(run(one(r.dvt),B),"center"))+tc(cw[3],p(run(hsTien(r.sl),B),"center"))+tc(cw[4],p(run(hsTien(r.dg),B),"right"))+tc(cw[5],p(run(hsTien(r.tt),B),"right"))+tc(cw[6],g),28)}).join("")
+    +(N(o.vat)>0?[["Cộng tiền hàng",q.cong],[`Thuế VAT (${N(o.vat)}%)`,q.vat],["Tổng cộng",q.tong]]:[["Tổng cộng",q.tong]]).map(([a,b])=>tr(tc(cw.slice(0,5).reduce((x,y)=>x+y,0),p(run(a,B,1),"center"),{span:5})+tc(cw[5],p(run(hsTien(b),B,1),"right"))+tc(cw[6],p("")),21)).join("");
+  const kn="<w:keepNext/>",sp=(b,a)=>`<w:spacing w:before="${b*20}" w:after="${a*20}" w:line="276" w:lineRule="auto"/>`;
+  const G=hsGhi(o),body=p(run(o.tieu,HZ.tieu,1),"center",sp(0,8))+dau+p(run(HS_CHAO,ND),"left",sp(8,6))+tbl(cw,rows)+G.map((g,i)=>p(run(g,ND),"left",(i>=G.length-2?kn:"")+sp(i?0:8,3))).join("")+`<w:p><w:pPr><w:spacing w:before="240"/><w:ind w:right="5340"/><w:jc w:val="center"/></w:pPr>${run("XÁC NHẬN ĐẶT HÀNG",ND,1)}</w:p>`;
   const R="http://schemas.openxmlformats.org/officeDocument/2006/relationships",K="http://schemas.openxmlformats.org/package/2006",V='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',WN='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
-  const doc=`${V}<w:document ${WN} xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr></w:body></w:document>`;
-  return hsZip([["[Content_Types].xml",`${V}<Types xmlns="${K}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+  const doc=`${V}<w:document ${WN} xmlns:r="${R}" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="510" w:footer="510" w:gutter="0"/><w:titlePg/></w:sectPr></w:body></w:document>`;
+  return hsZip([["[Content_Types].xml",`${V}<Types xmlns="${K}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
     ["_rels/.rels",`${V}<Relationships xmlns="${K}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`],["word/document.xml",doc],
-    ["word/styles.xml",`${V}<w:styles ${WN}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="vi-VN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`],
-    ["word/_rels/document.xml.rels",`${V}<Relationships xmlns="${K}/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/>${media.map((m,i)=>`<Relationship Id="rIm${i+1}" Type="${R}/image" Target="media/a${i+1}.jpg"/>`).join("")}</Relationships>`],...media.map((m,i)=>[`word/media/a${i+1}.jpg`,m.bytes])]);
+    ["word/header1.xml",`${V}<w:hdr ${WN}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>2</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:hdr>`],
+    ["word/styles.xml",`${V}<w:styles ${WN}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/><w:szCs w:val="26"/><w:lang w:val="vi-VN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`],
+    ["word/_rels/document.xml.rels",`${V}<Relationships xmlns="${K}/relationships"><Relationship Id="rId1" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rIdH" Type="${R}/header" Target="header1.xml"/>${media.map((m,i)=>`<Relationship Id="rIm${i+1}" Type="${R}/image" Target="media/a${i+1}.jpg"/>`).join("")}</Relationships>`],...media.map((m,i)=>[`word/media/a${i+1}.jpg`,m.bytes])]);
 }
 
 /* màn hình */
