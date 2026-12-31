@@ -838,8 +838,8 @@ function hsSums(){                                       // thành tiền từng
 function hsPrev(ms=300){clearTimeout(hsT);hsT=setTimeout(async()=>{
   const el=$("#hs-prev");try{await hsFonts();await hsLoadImgs(hs);hsPages=hsLayout(hs);el.innerHTML=hsPages.map(hsSvg).join("")}catch(e){el.innerHTML=`<div class="empty">Chưa tải được phông chữ. Mở app khi có mạng rồi thử lại.</div>`}},ms)}
 function hsList(){
-  const l=hsAll().slice(0,50);$("#hs-lh").textContent=l.length?`Báo giá đã lưu (${l.length})`:"Báo giá đã lưu";
-  $("#hs-saved").innerHTML=l.length?l.map(({o})=>{const id=esc(o.id);return `<div class="card dcard"><div class="row between"><div><b>Số ${esc(o.so)} · ${esc(one(o.kh)||"Chưa ghi tên khách")}</b><div class="small muted">${esc([hsDmy(o.ngay),one(o.tieu)].filter(Boolean).join(" · "))}</div></div><b class="num">${hsTien(hsTinh(o).tong)}đ</b></div><div class="row"><button class="btn" data-act="hs-open" data-id="${id}">Mở</button><button class="btn" data-act="hs-copy" data-id="${id}">Tạo bản sao</button><button class="btn danger${hsDel===o.id?" armed":""}" data-act="hs-del" data-id="${id}">${hsDel===o.id?"Bấm lần nữa":"Xóa"}</button></div></div>`}).join(""):`<div class="empty">Chưa có báo giá nào.</div>`;
+  const {l,q,cuoi}=hsLoc("hs","bg");
+  $("#hs-saved").innerHTML=l.length?l.map(({d,o})=>{const id=esc(o.id);return `<div class="card dcard"><div class="row between"><div><b>Số ${esc(o.so)} · ${esc(one(o.kh)||"Chưa ghi tên khách")}</b><div class="small muted">${esc([hsNgay(d,o),one(o.tieu)].filter(Boolean).join(" · "))}</div></div><b class="num">${hsTien(hsTinh(o).tong)}đ</b></div><div class="row"><button class="btn" data-act="hs-open" data-id="${id}">Mở</button><button class="btn" data-act="hs-copy" data-id="${id}">Tạo bản sao</button><button class="btn danger${hsDel===o.id?" armed":""}" data-act="hs-del" data-id="${id}">${hsDel===o.id?"Bấm lần nữa":"Xóa"}</button></div></div>`}).join("")+cuoi:hsKhong(q,"báo giá");
 }
 function renderHs(){
   if(!hs){try{const o=JSON.parse(lsGet("sbh.hs")||"null");if(o&&Array.isArray(o.items))hs={...hsNew(),...o,auto:o.auto}}catch(e){}if(!hs)hs={...hsNew(),auto:1};hsFill()}
@@ -853,7 +853,7 @@ function renderHs(){
 function hsCheck(){if(!hsTinh(hs).l.length){toast("Nhập ít nhất một món hàng");return false}if(!one(hs.so)){toast("Nhập số báo giá");return false}return true}
 function hsPut(h){                                        // lưu một hồ sơ, trả về id
   const now=Date.now(),old=h.id&&hsAll("*").find(x=>x.o.id===h.id),d=old?old.d:today(),{auto,g,tay,ed,...r}=h,o={...JSON.parse(JSON.stringify(r)),id:h.id||uid(),at:(old&&old.o.at)||now,t:now};
-  if(!days[d])days[d]={sales:[],note:"",updatedAt:0};days[d].hs=[...(days[d].hs||[]).filter(x=>x.id!==o.id),o];dayPut([d]);return o.id;
+  if(!days[d])days[d]={sales:[],note:"",updatedAt:0};hsQ[o.loai||"bg"]="";days[d].hs=[...(days[d].hs||[]).filter(x=>x.id!==o.id),o];dayPut([d]);return o.id;
 }
 function hsSave(){hs={...hs,id:hsPut(hs)};delete hs.auto;delete hs.g;hsVang();hsDraft();$("#hs-h").textContent="Đang sửa báo giá "+one(hs.so);$("#hs-clear").textContent="Tạo báo giá mới";hsList()}
 const hsTen=o=>(({dn:"De nghi thanh toan",hd:"Hop dong",bb:"Bien ban ban giao"}[o.loai]||"Bao gia")+" "+one(o.so)+" "+one(o.kh)).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").replace(/[^\w\s-]/g," ").replace(/\s+/g," ").trim().slice(0,80);
@@ -1057,9 +1057,34 @@ function hxSums(){
   for(const e of document.querySelectorAll("#hx-form [data-xm]")){const v=hsGia(xV(hx,e.dataset.xm));e.textContent=v?" = "+hsTien(v):""}
 }
 function hxPrev(ms=350){clearTimeout(hxT);hxT=setTimeout(async()=>{const el=$("#hx-prev");try{await hsFonts();el.innerHTML=hxLayout(hx).map(hsSvg).join("")}catch(e){el.innerHTML=`<div class="empty">Chưa tải được phông chữ. Mở app khi có mạng rồi thử lại.</div>`}},ms)}
+/* ---------- TÌM HỒ SƠ ĐÃ LƯU ---------- */
+const hsQ={};                                               // chữ đang tìm, riêng từng mục
+function hsKhop(q){                                         // trả về hàm kiểm tra một hồ sơ
+  const ng=[];let s=" "+norm(q).replace(/\s+/g," ").trim()+" ";
+  const nam=y=>y&&(y.length===2?"20"+y:y),them=(d,m,y)=>{ng.push({d:d&&+d,m:m&&+m,y:y&&+nam(y)});return " "};
+  s=s.replace(/ (\d{4})-(\d{1,2})-(\d{1,2})(?= )/g,(_,y,m,d)=>them(d,m,y))
+     .replace(/ (?:ngay )?(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})(?= )/g,(_,d,m,y)=>them(d,m,y))
+     .replace(/ (?:thang )?(\d{1,2})[\/.-](\d{4})(?= )/g,(_,m,y)=>them(0,m,y))
+     .replace(/ (?:ngay )?(\d{1,2})[\/.-](\d{1,2})(?= )/g,(_,d,m)=>them(d,m))
+     .replace(/ (?:ngay (\d{1,2}) )?thang (\d{1,2})(?: nam (\d{4}))?(?= )/g,(_,d,m,y)=>them(d,m,y))
+     .replace(/ ngay (\d{1,2})(?= )/g,(_,d)=>them(d)).replace(/ nam (\d{4})(?= )/g,(_,y)=>them(0,0,y));
+  const tu=s.split(" ").filter(Boolean);
+  return ({d,o})=>{
+    const ngay=[d,o.ngay].filter(x=>/^\d{4}-/.test(x||"")).map(x=>x.split("-").map(Number));
+    if(!ng.every(n=>ngay.some(([y,m,dd])=>(!n.d||n.d===dd)&&(!n.m||n.m===m)&&(!n.y||n.y===y))))return false;
+    const chu=norm([o.loai==="bb"?"":"số "+one(o.so),one(o.kh),one(o.tieu),HX_TEN[o.loai||"bg"],one(o.nv),one(o.dc),one(o.adc),one(o.add),one(o.vv),...(o.items||[]).map(x=>one(x.ten))].join(" | "));
+    return tu.every(t=>chu.includes(t)||/^\d{4}$/.test(t)&&ngay.some(x=>x[0]===+t))}}
+function hsLoc(p,loai){                                     // p: "hs" hoặc "hx"; trả về danh sách đã lọc + dòng nhắc
+  const l=hsAll(loai),q=(hsQ[loai]||"").trim(),r=q?l.filter(hsKhop(q)):l,i=$(`#${p}-q`);
+  $(`#${p}-qw`).hidden=!l.length;if(i.value!==(hsQ[loai]||""))i.value=hsQ[loai]||"";
+  $(`#${p}-lh`).textContent=`${HX_TEN[loai]} đã lưu${l.length?` (${q?r.length+"/":""}${l.length})`:""}`;
+  return {l:r.slice(0,50),q,cuoi:r.length>50?`<div class="small muted">Đang hiện 50 hồ sơ mới nhất. Gõ vào ô tìm để thấy hồ sơ cũ hơn.</div>`:""}}
+const hsNgay=(d,o)=>hsDmy(o.ngay)+(d!==o.ngay&&hsDmy(d)?` (lưu ${hsDmy(d)})`:"");
+const hsKhong=(q,n)=>q?`<div class="empty">Không thấy hồ sơ nào khớp “${esc(q)}”.</div>`:`<div class="empty">Chưa có ${n} nào.</div>`;
+for(const p of ["hs","hx"])$(`#${p}-q`).addEventListener("input",e=>{hsQ[hsTab]=e.target.value;p==="hs"?hsList():hxList()});
 function hxList(){
-  const l=hsAll(hsTab).slice(0,50),n=HX_TEN[hsTab];$("#hx-lh").textContent=`${n} đã lưu${l.length?` (${l.length})`:""}`;
-  $("#hx-saved").innerHTML=l.length?l.map(({o})=>{const id=esc(o.id),t=o.loai==="dn"?HXV.con(o):o.loai==="hd"?hsTinh(o).tong:0;return `<div class="card dcard"><div class="row between"><div><b>${o.loai==="bb"?"":"Số "+esc(o.so)+" · "}${esc(one(o.kh)||"Chưa ghi tên khách")}</b><div class="small muted">${esc([hsDmy(o.ngay),n].filter(Boolean).join(" · "))}</div></div>${t?`<b class="num">${hsTien(t)}đ</b>`:""}</div><div class="row"><button class="btn" data-act="hx-open" data-id="${id}">Mở</button><button class="btn" data-act="hx-copy" data-id="${id}">Tạo bản sao</button><button class="btn danger${hxDelId===o.id?" armed":""}" data-act="hx-del" data-id="${id}">${hxDelId===o.id?"Bấm lần nữa":"Xóa"}</button></div></div>`}).join(""):`<div class="empty">Chưa có hồ sơ nào.</div>`;
+  const {l,q,cuoi}=hsLoc("hx",hsTab),n=HX_TEN[hsTab];
+  $("#hx-saved").innerHTML=l.length?l.map(({d,o})=>{const id=esc(o.id),t=o.loai==="dn"?HXV.con(o):o.loai==="hd"?hsTinh(o).tong:0;return `<div class="card dcard"><div class="row between"><div><b>${o.loai==="bb"?"":"Số "+esc(o.so)+" · "}${esc(one(o.kh)||"Chưa ghi tên khách")}</b><div class="small muted">${esc([hsNgay(d,o),n].filter(Boolean).join(" · "))}</div></div>${t?`<b class="num">${hsTien(t)}đ</b>`:""}</div><div class="row"><button class="btn" data-act="hx-open" data-id="${id}">Mở</button><button class="btn" data-act="hx-copy" data-id="${id}">Tạo bản sao</button><button class="btn danger${hxDelId===o.id?" armed":""}" data-act="hx-del" data-id="${id}">${hxDelId===o.id?"Bấm lần nữa":"Xóa"}</button></div></div>`}).join("")+cuoi:hsKhong(q,"hồ sơ");
 }
 function hxLoad(t){if(!HXS[t]){let o=null;try{o=JSON.parse(lsGet("sbh.hx."+t)||"null")}catch(e){}HXS[t]=o&&o.loai===t&&Array.isArray(o.items)?o:{...hxNew(t),auto:1}}return HXS[t]}
 function renderHx(){
