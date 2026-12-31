@@ -907,7 +907,8 @@ hd:{tg:"7",bh:"12",dbh:"tại kho bên bán",
  d6:"- Hai bên cam kết thực hiện đầy đủ các điều khoản đã ghi trong hợp đồng. Trong quá trình thực hiện nếu có khó khăn trở ngại phải thông báo và cùng nhau bàn bạc giải quyết. Trường hợp điều chỉnh phải có phụ lục hợp đồng hai bên ký kết, bản phụ lục được coi như một bộ phận của bản hợp đồng. Bên nào tự ý gây thiệt hại, bên đó phải chịu trách nhiệm trước pháp luật và bồi thường thiệt hại do mình gây nên.\n- Hợp đồng có giá trị kể từ ngày bên mua ký, được lập thành 02 (hai) bản có giá trị pháp lý như nhau. Mỗi bên giữ 01 (một) bản.\n- Sau khi hoàn thành việc bàn giao, nhận hàng, chứng từ đầy đủ và thanh toán, các bên không có ý kiến gì bằng văn bản, thì hợp đồng tự động hết hiệu lực và đương nhiên được thanh lý."},
 bb:{dt:"Theo các hạng mục công việc được quy định trong bảng báo giá.",dg:"- Thực hiện đúng quy trình và yêu cầu của Chủ đầu tư đưa ra.",cc:"- Dựa theo bảng báo giá.\n- Các tài liệu khác có liên quan.\n- Bảng kê các hạng mục dưới đây:",
  kl:"- Chấp nhận nghiệm thu, bàn giao hàng hóa đưa vào sử dụng.\n- Biên bản được lập thành 02 bản có giá trị pháp lý như nhau, chủ đầu tư giữ 01 bản, nhà thầu giữ 01 bản."}};
-const DOTS="......................................",xNguoi=(a,b)=>({t:"p",h:1,x:["- Ông/Bà: ",xF(a,"Họ tên",{dots:DOTS,w:22}),"\u00a0\u00a0 Chức vụ: ",xF(b,"Chức vụ",{dots:"......................",w:13})]}),xGio=(n,k)=>({t:"p",x:[n,xF(k+"g","8 giờ 00",{dots:"......",w:9})," ",xF(k+"n","",{d:1})]});
+const CHUC=["Giám Đốc","P. Giám Đốc","Kế Toán","Nhân Viên"];
+const DOTS="......................................",xNguoi=(a,b)=>({t:"p",h:1,x:["- Ông/Bà: ",xF(a,"Họ tên",{dots:DOTS,w:22}),"\u00a0\u00a0 Chức vụ: ",xF(b,"Chức vụ",{dots:"......................",chon:CHUC})]}),xGio=(n,k)=>({t:"p",x:[n,xF(k+"g","8 giờ 00",{dots:"......",w:9})," ",xF(k+"n","",{d:1})]});
 const HXM={
 dn:[{t:"cols",l:[[xF("bshort","Tên công ty viết gọn",{b:1,w:27})],["Số: ",xF("so","",{w:4}),"/ĐNTT/",{v:"nam"}]],r:[...QH,xNg]},
  {t:"p",a:"center",x:[{s:"GIẤY ĐỀ NGHỊ THANH TOÁN",b:1,z:16}],tr:16},{t:"p",a:"center",x:[xI("(V/v: Cung cấp "),xF("vv","ghế văn phòng",{i:1,w:16}),xI(")")],sau:10},
@@ -938,7 +939,7 @@ hd:[{t:"cols",l:[[xF("bshort","Tên công ty viết gọn",{b:1,w:27})],["Số: 
 bb:[...QH.map(x=>({t:"p",a:"center",x,sau:0})),{t:"p",a:"center",x:[{s:"BIÊN BẢN NGHIỆM THU VÀ BÀN GIAO",b:1,z:16}],tr:18,sau:10},
  xH("I. Đối tượng nghiệm thu"),{t:"t",k:"dt"},xH("II. Địa điểm nghiệm thu"),{t:"r",h:1,l:["- "],k:"dd",ph:"Nơi bàn giao"},
  xH("III. Thành phần tham gia"),{t:"r",l:["1. Đại diện Chủ đầu tư: "],k:"kh",ph:"Tên công ty khách",b:1},xNguoi("a1","a1c"),xNguoi("a2","a2c"),{t:"r",l:["2. Đại diện nhà thầu: "],k:"bten",ph:"Tên công ty bên bán",b:1},xNguoi("b1","b1c"),xNguoi("b2","b2c"),
- xH("IV. Thời gian nghiệm thu"),xGio("Bắt đầu: ","bd"),xGio("Kết thúc: ","kt"),{t:"p",x:["Tại: ",{r:"dd"}]},
+ xH("IV. Thời gian nghiệm thu"),xGio("Bắt đầu: ","bd"),xGio("Kết thúc: ","kt"),{t:"r",l:["Tại: "],k:"tai",or:"dd",ph:"Địa điểm (để trống thì lấy theo mục II)"},
  xH("V. Đánh giá quá trình cung cấp, lắp đặt"),{t:"t",k:"dg"},xH("1. Tài liệu làm căn cứ nghiệm thu"),{t:"t",k:"cc"},{t:"b"},xH("2. Kết luận"),{t:"t",k:"kl"},
  {t:"cols",tr:14,can:115,w:[233,234],l:[[xB("ĐẠI DIỆN CHỦ ĐẦU TƯ")]],r:[[xB("ĐẠI DIỆN NHÀ THẦU")]]}]};
 const xV=(o,k)=>o[k]??HXD[o.loai][k]??"";
@@ -955,7 +956,7 @@ const xNgay=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)?`ngày ${s.slice(8)} tháng ${+s.sl
 function xRun(g,o){                                       // một mẩu chữ -> chữ in ra
   if(typeof g==="string")return {s:g};if(g.s!=null)return g;const k=g.k||g.r,st={b:g.b,i:g.i};
   if(g.v)return {...st,s:HXV[g.v](o)};if(g.sel)return {s:N(xV(o,k))?` đã bao gồm VAT (${N(xV(o,k))}%)`:""};
-  const v=one(xV(o,k));if(g.d)return {...st,s:xNgay(v)};if(g.m)return {...st,s:v?hsTien(hsGia(v)):"......"};return {...st,s:v||g.dots||"............"};
+  const v=one(xV(o,k))||(g.or?one(xV(o,g.or)):"");if(g.d)return {...st,s:xNgay(v)};if(g.m)return {...st,s:v?hsTien(hsGia(v)):"......"};return {...st,s:v||g.dots||"............"};
 }
 function xOut(o){                                         // khối nhập -> khối in
   const R=l=>l.map(g=>xRun(g,o)),out=[];
@@ -963,7 +964,7 @@ function xOut(o){                                         // khối nhập -> kh
     if(b.t==="cols")out.push({...b,l:b.l.map(R),r:b.r.map(R)});
     else if(b.t==="b")out.push(b);
     else if(b.t==="t")String(xV(o,b.k)).split("\n").map(s=>s.trim()).filter(Boolean).forEach((s,i)=>out.push({t:"p",a:"both",h:/^- /.test(s),tr:i?0:b.tr,x:[{s,i:b.i}]}));
-    else if(b.t==="r")out.push({...b,t:"p",a:"both",x:R([...b.l,{k:b.k,b:b.b},...(b.x||[])])});
+    else if(b.t==="r")out.push({...b,t:"p",a:"both",x:R([...b.l,{k:b.k,b:b.b,or:b.or},...(b.x||[])])});
     else out.push({...b,a:b.a||(b.keep?"left":"both"),x:R(b.x)})}
   return out;
 }
@@ -1021,6 +1022,7 @@ function xHtml(g){
   if(typeof g==="string")return esc(g);const c=(g.b?"vxb ":"")+(g.i?"vxi ":"")+(g.u?"vxu":"");
   if(g.s!=null)return `<span class="${c}">${esc(g.s)}</span>`;if(g.v)return `<span class="vxt ${c}" data-xv="${g.v}"></span>`;if(g.r)return `<span class="vxt ${c}" data-xr="${g.r}"${g.d?' data-d="1"':""}></span>`;
   const v=xV(hx,g.k);if(g.sel)return ` đã bao gồm VAT <select class="gi gx" data-xf="vat" aria-label="Thuế VAT">${[[8,"8%"],[10,"10%"],[0,"không ghi"]].map(([a,b])=>`<option value="${a}"${N(v)===a?" selected":""}>${b}</option>`).join("")}</select>`;
+  if(g.chon)return `<select class="gi gx ${c}" data-xf="${g.k}" aria-label="${esc(g.ph)}"><option value="">Chọn chức vụ</option>${[...g.chon,...(v&&!g.chon.includes(v)?[v]:[])].map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("")}</select>`;
   if(g.d)return `<input class="gi gx ${c}" type="date" data-xf="${g.k}" value="${esc(v)}" aria-label="Ngày">`;
   return `<input class="gi gx ${c}" data-xf="${g.k}" value="${esc(v)}" placeholder="${esc(g.ph)}" autocomplete="off" aria-label="${esc(g.ph||g.k)}" style="width:${Math.max(g.w||10,2)}ch"${g.m?' inputmode="decimal"':""}>${g.m?`<span class="vxm" data-xm="${g.k}"></span>`:""}`;
 }
@@ -1065,7 +1067,7 @@ function hxSet(o){delete o.auto;HXS[hsTab]=hx=o;hxDraft();hxFill();hxList();$("#
 function hxFrom(s){                                       // lấy khách, hàng, tiền từ hồ sơ khác
   const o=hx,c=JSON.parse(JSON.stringify(s)),q=hsTinh(c),bg=(c.loai||"bg")==="bg",ten=x=>one(x.ten);
   o.kh=c.kh||"";if(bg?c.dc:c.adc)o.adc=bg?c.dc:c.adc;for(const k of ["amst","add","acv",...(bg?[]:HX_SELL)])if(c[k])o[k]=c[k];
-  const dd=one(bg?c.noi:c.dd).replace(/^đến\s+/i,"");if(dd)o.dd=dd;
+  const dd=one(bg?c.noi:c.dd).replace(/^đến\s+/i,"");if(dd){o.dd=dd;if(o.loai==="bb")o.tai=one(c.tai)||dd}
   if(q.l.length){o.items=c.items.filter(x=>ten(x)).map(x=>({ten:x.ten,dvt:x.dvt,sl:x.sl,gia:x.gia}));const l=o.items;if(o.loai==="dn"){o.khoi=l.map(x=>{const t=ten(x);return hsTien(N(x.sl))+" "+t[0].toLowerCase()+t.slice(1)}).join(", ");const t=String(l[0].ten).split("\n")[0].trim();o.vv=l.length===1?t[0].toLowerCase()+t.slice(1):"nội thất"}}
   if(o.loai==="dn"){const t=q.tong||hsGia(c.tong);if(t)o.tong=String(t);if(c.loai==="bb"&&c.ngay)o.ngbg=c.bdn||c.ngay}
   if(c.vat!=null){o.vat=N(c.vat);o.vatSet=1}
