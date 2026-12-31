@@ -813,15 +813,15 @@ function hsDocx(o){
 }
 
 /* màn hình */
-function hsFill(){for(const i of document.querySelectorAll("#v-ho-so [data-hf]"))i.value=hs[i.dataset.hf]??"";hsVatUi();hsItems();hsPrev(0);$("#hs-h").textContent=hs.id?"Đang sửa báo giá "+one(hs.so):"Báo giá mới";$("#hs-clear").textContent=hs.id?"Tạo báo giá mới":"Xóa trắng"}
-function hsVatUi(){for(const b of document.querySelectorAll("#hs-vat button"))b.setAttribute("aria-pressed",String(+b.dataset.v===N(hs.vat)));const w=N(hs.vat)===8&&hs.ngay>"2026-12-31";$("#hs-vat-n").hidden=!w}
+function hsFill(){for(const i of document.querySelectorAll("#v-ho-so [data-hf]")){i.value=hs[i.dataset.hf]??"";if(i.dataset.g!=null)donGrow(i)}hsVatUi();hsItems();hsPrev(0);$("#hs-h").textContent=hs.id?"Đang sửa báo giá "+one(hs.so):"Báo giá mới";$("#hs-clear").textContent=hs.id?"Tạo báo giá mới":"Xóa trắng"}
+function hsVatUi(){$("#hs-vat-n").hidden=!(N(hs.vat)===8&&hs.ngay>"2026-12-31")}
 function hsItems(){
   $("#hs-rows").innerHTML=hs.items.map((x,i)=>{const s=hsSrc(x.anh),n=i+1;return `<tr><td class="c">${n}</td><td><textarea class="hc" rows="1" data-hi="${i}" data-k="ten" aria-label="Tên hàng, qui cách dòng ${n}" placeholder="Gõ tên, qui cách">${esc(x.ten)}</textarea></td><td><input class="hc c" data-hi="${i}" data-k="dvt" value="${esc(x.dvt)}" autocomplete="off" aria-label="Đơn vị tính dòng ${n}"></td><td><input class="hc c num" data-hi="${i}" data-k="sl" type="number" inputmode="decimal" min="0" step="any" value="${esc(x.sl)}" aria-label="Số lượng dòng ${n}"></td><td><input class="hc r num" data-hi="${i}" data-k="gia" inputmode="decimal" value="${esc(x.gia)}" autocomplete="off" aria-label="Đơn giá nghìn đồng dòng ${n}" placeholder="1150"></td><td class="r num" data-tt="${i}"></td><td class="c"><div class="hanh"><label class="${s?"co":""}">${s?`<img src="${esc(s)}" alt="Đổi ảnh dòng ${n}">`:"+ Ảnh"}<input type="file" accept="image/*" data-hp="${i}" aria-label="Chèn ảnh dòng ${n}"></label>${s?`<button type="button" data-act="hs-noimg" data-i="${i}" aria-label="Bỏ ảnh dòng ${n}">✕</button>`:""}</div></td><td class="c"><button type="button" class="hxoa" data-act="hs-rm" data-i="${i}" aria-label="Xóa dòng ${n}">✕</button></td></tr>`}).join("");
   for(const t of document.querySelectorAll("#hs-rows textarea"))donGrow(t);hsSums();
 }
 function hsSums(){                                       // thành tiền từng dòng và tổng, tính ngay khi gõ
   hs.items.forEach((x,i)=>{const e=$(`#hs-rows [data-tt="${i}"]`),v=Math.round(N(x.sl)*hsGia(x.gia));if(e)e.textContent=v?hsTien(v):""});
-  const q=hsTinh(hs),v=N(hs.vat);$("#hs-foot").innerHTML=(v?[["Cộng tiền hàng",q.cong],[`Thuế VAT (${v}%)`,q.vat]]:[]).concat([["Tổng cộng",q.tong]]).map(([a,b])=>`<tr><td colspan="5" class="c">${a}</td><td class="r num">${hsTien(b)}</td><td colspan="2"></td></tr>`).join("");
+  const q=hsTinh(hs);$("#hs-cong").textContent=hsTien(q.cong);$("#hs-tv").textContent=N(hs.vat)?hsTien(q.vat):"";$("#hs-tong").textContent=hsTien(q.tong);
 }
 function hsPrev(ms=300){clearTimeout(hsT);hsT=setTimeout(async()=>{
   const el=$("#hs-prev");try{await hsFonts();await hsLoadImgs(hs);hsPages=hsLayout(hs);el.innerHTML=hsPages.map(hsSvg).join("")}catch(e){el.innerHTML=`<div class="empty">Chưa tải được phông chữ. Mở app khi có mạng rồi thử lại.</div>`}},ms)}
@@ -861,12 +861,12 @@ function hsAct(a,el){
   if(a==="hs-more"){hs.items.push(hsItem())}
   else if(a==="hs-rm"){if(hs.items.length>1)hs.items.splice(i,1);else hs.items=[hsItem()]}
   else if(a==="hs-noimg"){hs.items[i].anh=null}
-  else if(a==="hs-vat"){hs.vat=+el.dataset.v;hs.vatSet=1;hsVatUi()}
-  delete hs.auto;hsDraft();if(a!=="hs-vat")hsItems();else hsSums();hsPrev(0);
+  delete hs.auto;hsDraft();hsItems();hsPrev(0);
   if(a==="hs-more"){const t=document.querySelectorAll("#hs-rows textarea");t[t.length-1].focus()}
 }
 $("#v-ho-so").addEventListener("input",e=>{const t=e.target;
-  if(t.dataset.hf){hs[t.dataset.hf]=t.value;if(t.dataset.hf==="ngay"&&!hs.vatSet&&N(hs.vat))hs.vat=hsVat(t.value);hsVatUi();hsSums()}
+  if(t.dataset.g!=null)donGrow(t);
+  if(t.dataset.hf){hs[t.dataset.hf]=t.value;if(t.dataset.hf==="vat"){hs.vat=N(t.value);hs.vatSet=1}if(t.dataset.hf==="ngay"&&t.value&&!hs.vatSet&&N(hs.vat)){hs.vat=hsVat(t.value);$("#hs-vat").value=String(hs.vat)}hsVatUi();hsSums()}
   else if(t.dataset.hi!=null&&hs.items[+t.dataset.hi]){hs.items[+t.dataset.hi][t.dataset.k]=t.value;if(t.dataset.k==="ten")donGrow(t);hsSums()}else return;
   delete hs.auto;hsDraft();hsPrev()});
 $("#v-ho-so").addEventListener("change",async e=>{const t=e.target;if(t.dataset.hp==null||!t.files[0])return;const x=hs.items[+t.dataset.hp],u=URL.createObjectURL(t.files[0]);
