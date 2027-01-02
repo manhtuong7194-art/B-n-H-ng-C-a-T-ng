@@ -1,6 +1,11 @@
 /* Sổ Bán Hàng – phần chính. boot.js nạp dữ liệu từ máy xong mới gọi. */
 window.sbhStart=function(){
 "use strict";
+(()=>{const r=document.documentElement;let m="dark";try{if(localStorage.getItem("sbh.nen")==="light")m="light"}catch(e){}
+  const f=()=>{if(r.dataset.theme!==m)r.dataset.theme=m;for(const b of document.querySelectorAll("#nen button"))b.setAttribute("aria-pressed",String(b.dataset.nen===m));const t=document.querySelector('meta[name="theme-color"]');if(t)t.content=m==="dark"?"#0A1A28":"#10324A"};
+  new MutationObserver(f).observe(r,{attributes:true,attributeFilter:["data-theme"]});f();
+  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#nen button");if(!b)return;m=b.dataset.nen;try{localStorage.setItem("sbh.nen",m)}catch(x){}f()})})();
+document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest(".btn,.icon-btn,.chips button,.cats button,.seg button,.dseg button,.daysum,.spec");if(!b)return;const t=b.classList.contains("spec")?b.querySelector(".plus")||b:b,r=t.getBoundingClientRect();t.style.setProperty("--mx",(e.clientX-r.left)+"px");t.style.setProperty("--my",(e.clientY-r.top)+"px")},{passive:true});document.addEventListener("touchstart",()=>{},{passive:true});
 const $=(s,r=document)=>r.querySelector(s);
 window.sbhChep=async t=>{t=String(t);
   try{await navigator.clipboard.writeText(t);return}catch(e){}
@@ -1207,7 +1212,7 @@ function barChart(cur,prev,sel,clickable){
   return s+"</svg>";
 }
 /* ---------- DASHBOARD ---------- */
-const DPAL=["#8E1B2C","#B8324A","#D9627A","#EFA0AE","#6E4A50","#A9878C","#D6C1C4","#F2D4D9"];
+const DPAL=["#4450B5","#F2A900","#1C9A8B","#E0592A","#7A3F9D","#0B6C93","#C94F7F","#7C93A3"];
 const IC={money:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>',
   rec:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   box:'<path d="M3 7.5l9-4.5 9 4.5-9 4.5z"/><path d="M3 7.5v9l9 4.5 9-4.5v-9"/><path d="M12 12v9"/>',
@@ -1734,7 +1739,7 @@ function renderStoreInfo(){
 /* ---------- routing & events ---------- */
 const VIEWS=["don","ban","ngay","thong-ke","xu-huong","ho-so","them"];
 function view(){const h=location.hash.slice(1);return VIEWS.includes(h)?h:"ban"}
-function renderAll(){const v=view();document.body.classList.toggle("wide",v==="thong-ke");
+function renderAll(){const v=view();document.body.dataset.v=v;document.body.classList.toggle("wide",v==="thong-ke");
   for(const x of VIEWS)$("#v-"+x).hidden=x!==v;
   for(const a of document.querySelectorAll("nav.tabs a"))a.toggleAttribute("aria-current",a.dataset.v===v),a.dataset.v===v&&a.setAttribute("aria-current","page");
   if(v==="don")renderDon();if(v==="ho-so")renderHs();if(v==="ban")renderBan();if(v==="ngay")renderNgay();if(v==="thong-ke")renderThongKe();if(v==="xu-huong"&&window.sbhXuHuong)window.sbhXuHuong();if(v==="them"){renderSync();renderExport();renderCatalog();renderImport();renderStoreInfo()}
