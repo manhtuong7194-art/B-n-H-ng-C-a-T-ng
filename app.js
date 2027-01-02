@@ -816,6 +816,18 @@ function hsLayout(o){
 const F2=n=>(Math.round(n*100)/100).toString();
 function hsSvg(ops){return `<svg class="hs-page" viewBox="0 0 ${HSP.w} ${HSP.h}" role="img" aria-label="Trang A4 xem trước"><rect width="100%" height="100%" fill="#fff"/>${ops.map(p=>p.t==="r"?`<rect x="${F2(p.x)}" y="${F2(p.y)}" width="${F2(p.w)}" height="${F2(p.h)}" fill="#f0f0f0"/>`:p.t==="l"?`<path d="M${F2(p.x1)} ${F2(p.y1)}L${F2(p.x2)} ${F2(p.y2)}" stroke="#000" stroke-width=".6"${p.d?' stroke-dasharray="3 2"':""}/>`:p.t==="i"?`<image x="${F2(p.x)}" y="${F2(p.y)}" width="${F2(p.w)}" height="${F2(p.h)}" href="${esc(p.im.url)}"/>`:`<text x="${F2(p.x)}" y="${F2(p.y)}" font-size="${p.z}" font-weight="${p.f==="b"?700:400}"${p.f==="i"?' font-style="italic"':""}>${esc(p.s)}</text>`).join("")}</svg>`}
 
+/* file ảnh PNG: vẽ các trang A4 nối tiếp từ trên xuống thành một ảnh */
+async function hsPng(pages){
+  const k=Math.min(2.5,Math.sqrt(16e6/(HSP.w*HSP.h*pages.length))),c=document.createElement("canvas"),W=c.width=Math.floor(HSP.w*k),H=Math.floor(HSP.h*k);c.height=H*pages.length;   // iPhone giới hạn khoảng 16 triệu điểm ảnh
+  const g=c.getContext("2d");if(!g)throw new Error("canvas");g.fillStyle="#fff";g.fillRect(0,0,W,c.height);
+  const im=new Map();for(const p of pages.flat())if(p.t==="i"&&!im.has(p.im)){const x=new Image();x.src=p.im.url;await x.decode();im.set(p.im,x)}
+  pages.forEach((ops,i)=>{g.setTransform(k,0,0,k,0,i*H);if(i){g.fillStyle="#c9d3d9";g.fillRect(0,-.5,HSP.w,1)}
+    for(const p of ops){if(p.t==="r"){g.fillStyle="#f0f0f0";g.fillRect(p.x,p.y,p.w,p.h)}
+      else if(p.t==="l"){g.strokeStyle="#000";g.lineWidth=.6;g.setLineDash(p.d?[3,2]:[]);g.beginPath();g.moveTo(p.x1,p.y1);g.lineTo(p.x2,p.y2);g.stroke()}
+      else if(p.t==="i")g.drawImage(im.get(p.im),p.x,p.y,p.w,p.h);
+      else{g.fillStyle="#000";g.font=`${p.f==="i"?"italic ":""}${p.f==="b"?700:400} ${p.z}px HoSo,"Times New Roman",serif`;g.fillText(p.s,p.x,p.y)}}});
+  return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("png")),"image/png"));
+}
 function hsPdf(pages,title){
   const enc=s=>{const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;return b},parts=[],off=[];let len=0;
   const put=b=>{if(typeof b==="string")b=enc(b);parts.push(b);len+=b.length},obj=(n,d,st)=>{off[n]=len;put(`${n} 0 obj\n`);if(st){if(typeof st==="string")st=enc(st);put(`<<${d}/Length ${st.length}>>\nstream\n`);put(st);put("\nendstream\nendobj\n")}else put(d+"\nendobj\n")};
@@ -917,7 +929,7 @@ function hsSave(){hs={...hs,id:hsPut(hs)};delete hs.auto;delete hs.g;hsVang();hs
 const hsTen=o=>(({dn:"De nghi thanh toan",hd:"Hop dong",bb:"Bien ban ban giao"}[o.loai]||"Bao gia")+" "+one(o.so)+" "+one(o.kh)).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d").replace(/Đ/g,"D").replace(/[^\w\s-]/g," ").replace(/\s+/g," ").trim().slice(0,80);
 async function hsOut(o,kind,save,lay,word){
   const dl=store.downloads;if(!dl){toast("Thiết bị này không tải file được");return}
-  try{await hsFonts();await hsLoadImgs(o);const name=hsTen(o)+"."+kind,data=kind==="pdf"?hsPdf(lay(),hsTen(o)):word();
+  try{await hsFonts();await hsLoadImgs(o);const name=hsTen(o)+"."+kind,data=kind==="pdf"?hsPdf(lay(),hsTen(o)):kind==="png"?await hsPng(lay()):word();
     save();await dl.save({filename:name,data});toast("Đã tạo file "+name)}
   catch(e){const c=e&&e.code;toast(c==="declined"?"Đã hủy tải file":c==="rate_limited"?"Đang có một lần tải khác, thử lại sau":"Không tạo được file, thử lại khi có mạng")}
 }
@@ -925,7 +937,7 @@ const hsExport=kind=>{if(hsCheck())hsOut(hs,kind,hsSave,()=>hsLayout(hs),()=>hsD
 function hsAct(a,el){
   const i=+el.dataset.i,f=el.dataset.id&&hsAll().find(x=>x.o.id===el.dataset.id);
   if(a==="hs-tab"){hsTab=el.dataset.v;renderHs();return}
-  if(a==="hs-word"||a==="hs-pdf"){hsExport(a==="hs-word"?"docx":"pdf");return}
+  if(a==="hs-word"||a==="hs-pdf"||a==="hs-png"){hsExport({"hs-word":"docx","hs-pdf":"pdf","hs-png":"png"}[a]);return}
   if(a==="hs-save"){if(hsCheck()){hsSave();toast("Đã lưu báo giá "+one(hs.so))}return}
   if(a==="hs-theo"){hsTheo();return}
   if(a==="hs-clear"){hs={...hsNew(),auto:1,job:uid()};hsJob(hs.job);hsDraft();hsFill();$("#hs-h").scrollIntoView({block:"center"});return}
