@@ -34,6 +34,50 @@ const viDate=s=>{const d=parseDs(s);return WD[d.getDay()]+", "+pad(d.getDate())+
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const lsGet=k=>window.sbhKV.get(k);
 const lsSet=(k,v)=>window.sbhKV.set(k,v);
+/* ---------- KHÓA APP BẰNG MẬT KHẨU: mỗi máy đặt riêng, chỉ lưu dấu vết đã băm, không lưu mật khẩu ---------- */
+const KHOA_CHO=5*60e3;                                      // rời app quá 5 phút thì khóa lại
+const khoa={tat:false,luc:0,dang:false};
+const khoaGet=()=>{try{const o=JSON.parse(lsGet("sbh.khoa")||"null");return o&&o.s&&o.h?o:null}catch(e){return null}};
+async function khoaBam(mk,s){
+  const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(mk.normalize("NFC")),"PBKDF2",false,["deriveBits"]);
+  const b=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode(s),iterations:150000},k,256);
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+async function khoaDung(mk){                                // đúng mật khẩu? sai 5 lần thì chờ 30 giây
+  const o=khoaGet();if(!o)return {ok:true};
+  const con=Math.ceil((N(o.cho)-Date.now())/1000);if(con>0&&con<=30)return {ok:false,loi:`Sai nhiều lần. Chờ ${con} giây rồi thử lại.`};
+  const ok=await khoaBam(mk,o.s)===o.h,sai=ok?0:N(o.sai)+1;
+  lsSet("sbh.khoa",JSON.stringify({s:o.s,h:o.h,sai:sai>=5?0:sai,cho:sai>=5?Date.now()+30e3:0}));
+  return ok?{ok}:{ok,loi:sai>=5?"Sai 5 lần. Chờ 30 giây rồi thử lại.":"Sai mật khẩu, thử lại."}}
+function khoaMan(){                                         // hiện màn hình khóa
+  if(!khoaGet())return;khoa.dang=true;document.documentElement.classList.add("khoa");$("#khoa").hidden=false;$("#khoa-in").value="";$("#khoa-loi").textContent="";$("#khoa-quen").hidden=true;
+  setTimeout(()=>khoa.dang&&$("#khoa-in").focus(),60)}
+function khoaMo(){khoa.dang=false;document.documentElement.classList.remove("khoa");$("#khoa").hidden=true;$("#khoa-in").value="";window.scrollTo(0,0)}
+function khoaVe(){                                          // thẻ cài đặt trong Xuất & giá
+  const co=!!khoaGet();$("#kh-st").textContent=co?"Đang bật trên máy này. Mở app, hoặc quay lại sau hơn 5 phút, phải nhập mật khẩu.":"Chưa bật. Đặt mật khẩu để người khác cầm máy không xem và không nhập được gì.";
+  $("#kh-cu-w").hidden=!co;$("#kh-luu").textContent=co?"Đổi mật khẩu":"Bật khóa";$("#kh-khac").hidden=!co;$("#kh-loi").textContent="";for(const i of ["cu","moi","lai"])$("#kh-"+i).value=""}
+async function khoaLuu(){
+  const moi=$("#kh-moi").value,loi=t=>{$("#kh-loi").textContent=t};
+  if(moi.trim().length<4)return loi("Mật khẩu cần ít nhất 4 ký tự.");
+  if(moi!==$("#kh-lai").value)return loi("Hai ô mật khẩu mới chưa giống nhau.");
+  const co=khoaGet();if(co){const r=await khoaDung($("#kh-cu").value);if(!r.ok)return loi("Mật khẩu hiện tại: "+r.loi)}
+  const s=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");
+  lsSet("sbh.khoa",JSON.stringify({s,h:await khoaBam(moi,s)}));
+  if(!khoaGet())return loi("Trình duyệt này không cho lưu, chưa bật được khóa.");
+  khoaVe();toast(co?"Đã đổi mật khẩu":"Đã bật khóa app")}
+async function khoaTat(){if(!$("#kh-cu").value){$("#kh-loi").textContent="Nhập mật khẩu hiện tại để tắt khóa.";$("#kh-cu").focus();return}const r=await khoaDung($("#kh-cu").value);if(!r.ok){$("#kh-loi").textContent=r.loi;$("#kh-cu").focus();return}lsSet("sbh.khoa","");khoaVe();toast("Đã tắt khóa app")}
+function khoaQuen(){                                        // quên mật khẩu: dùng mã kết nối Google Sheet thay thế
+  let cfg=null;try{cfg=(JSON.parse(lsGet("sbh.sync")||"null")||{}).cfg}catch(e){}
+  const v=$("#khoa-ma").value.trim(),m=v.match(/SBH1\.([A-Za-z0-9+/=]+)/);let k=v;if(m){try{k=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0))))[1]}catch(e){k=""}}
+  if(!cfg||!cfg.k||!k||k!==cfg.k){$("#khoa-loi").textContent="Mã không đúng.";return}
+  lsSet("sbh.khoa","");$("#khoa-ma").value="";khoaMo();khoaVe();toast("Đã gỡ mật khẩu cũ. Vào Xuất & giá để đặt lại")}
+$("#khoa-f").addEventListener("submit",async e=>{e.preventDefault();if(khoa.ban)return;khoa.ban=true;$("#khoa-loi").textContent="Đang kiểm tra…";
+  try{const r=await khoaDung($("#khoa-in").value);if(r.ok)khoaMo();else{$("#khoa-loi").textContent=r.loi;$("#khoa-in").value="";$("#khoa-in").focus()}}catch(x){$("#khoa-loi").textContent="Không kiểm tra được, thử lại."}khoa.ban=false});
+$("#khoa-q").addEventListener("click",()=>{$("#khoa-quen").hidden=!$("#khoa-quen").hidden;let c=null;try{c=(JSON.parse(lsGet("sbh.sync")||"null")||{}).cfg}catch(e){}$("#khoa-co").hidden=!c;$("#khoa-ko").hidden=!!c});
+$("#khoa-go").addEventListener("click",khoaQuen);
+$("#kh-f").addEventListener("submit",e=>{e.preventDefault();khoaLuu().catch(()=>{$("#kh-loi").textContent="Trình duyệt này không hỗ trợ khóa."})});
+$("#kh-tat").addEventListener("click",khoaTat);$("#kh-ngay").addEventListener("click",khoaMan);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)khoa.luc=Date.now();else if(!khoa.dang&&khoa.luc&&Date.now()-khoa.luc>KHOA_CHO)khoaMan()});
+khoaMan();khoaVe();
 
 /* ---------- catalog ---------- */
 const EMBED=JSON.parse($("#catalog-data").textContent);
